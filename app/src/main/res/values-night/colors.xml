@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="equilibra_primary">#8DDDD7</color>
+    <color name="equilibra_primary_dark">#063F43</color>
+    <color name="equilibra_primary_container">#00504E</color>
+    <color name="equilibra_on_primary">#003735</color>
+    <color name="equilibra_on_primary_container">#C8F2EF</color>
+
+    <color name="equilibra_secondary">#78DCB6</color>
+    <color name="equilibra_secondary_container">#00513A</color>
+    <color name="equilibra_on_secondary">#003827</color>
+    <color name="equilibra_on_secondary_container">#B8F4DE</color>
+
+    <color name="equilibra_tertiary">#B8E97A</color>
+    <color name="equilibra_tertiary_container">#385900</color>
+    <color name="equilibra_on_tertiary">#203700</color>
+    <color name="equilibra_on_tertiary_container">#E0F8BB</color>
+
+    <color name="equilibra_background">#0F1515</color>
+    <color name="equilibra_on_background">#DEE5E3</color>
+    <color name="equilibra_surface">#0F1515</color>
+    <color name="equilibra_surface_variant">#3F4948</color>
+    <color name="equilibra_on_surface">#DEE5E3</color>
+    <color name="equilibra_on_surface_variant">#BFC9C7</color>
+    <color name="equilibra_outline">#899391</color>
+
+    <color name="equilibra_income">#75D9A8</color>
+    <color name="equilibra_income_container">#005136</color>
+    <color name="equilibra_expense">#FFB4AB</color>
+    <color name="equilibra_expense_container">#93000A</color>
+    <color name="equilibra_warning">#FFB95E</color>
+    <color name="equilibra_warning_container">#694600</color>
+</resources>
