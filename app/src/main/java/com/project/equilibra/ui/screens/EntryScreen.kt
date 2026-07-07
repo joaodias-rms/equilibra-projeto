@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -22,17 +23,17 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -49,40 +50,41 @@ import java.time.ZoneOffset
 @Composable
 fun EntryScreen(
     state: EntryFormState,
+    categories: List<CashFlowCategory>,
     onAmountChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
     onDateChange: (String) -> Unit,
     onTypeChange: (CashFlowType) -> Unit,
     onCategoryChange: (CashFlowCategory) -> Unit,
+    onNewCategoryNameChange: (String) -> Unit,
+    onCreateCategoryClick: () -> Unit,
     onReceiptChange: (String) -> Unit,
+    onRecurringChange: (Boolean) -> Unit,
+    onRecurrenceEndDateEnabledChange: (Boolean) -> Unit,
+    onRecurrenceEndDateChange: (String) -> Unit,
     onSaveClick: () -> Unit,
     onCancelEditingClick: () -> Unit,
     onStatementClick: () -> Unit,
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
+    var showRecurrenceEndDatePicker by remember { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(title = { Text("FinanceFlow") })
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(
-                text = if (state.isEditing) "Editar lançamento" else "Novo lançamento",
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Text(
-                text = "Registre receitas e despesas para acompanhar seu fluxo de caixa.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            text = if (state.isEditing) "Editar lançamento" else "Novo lançamento",
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        Text(
+            text = "Registre receitas e despesas para acompanhar seu fluxo de caixa.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
             OutlinedTextField(
                 value = state.amount,
@@ -143,9 +145,28 @@ fun EntryScreen(
             }
 
             CategoryDropdown(
+                categories = categories,
                 selectedCategory = state.category,
                 onCategoryChange = onCategoryChange,
             )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = state.newCategoryName,
+                    onValueChange = onNewCategoryNameChange,
+                    modifier = Modifier.weight(1f),
+                    label = { Text("Nova categoria") },
+                    placeholder = { Text("Ex.: Pets") },
+                    singleLine = true,
+                )
+                OutlinedButton(
+                    onClick = onCreateCategoryClick,
+                    modifier = Modifier.padding(top = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 15.dp),
+                ) {
+                    Text("Adicionar")
+                }
+            }
 
             OutlinedTextField(
                 value = state.receipt,
@@ -154,6 +175,16 @@ fun EntryScreen(
                 label = { Text("Comprovante") },
                 placeholder = { Text("Ex.: nota fiscal, link ou código") },
                 minLines = 2,
+            )
+
+            RecurrenceFields(
+                isRecurring = state.isRecurring,
+                hasEndDate = state.hasRecurrenceEndDate,
+                endDate = state.recurrenceEndDate,
+                onRecurringChange = onRecurringChange,
+                onEndDateEnabledChange = onRecurrenceEndDateEnabledChange,
+                onEndDateChange = onRecurrenceEndDateChange,
+                onPickEndDateClick = { showRecurrenceEndDatePicker = true },
             )
 
             state.errorMessage?.let { message ->
@@ -191,7 +222,6 @@ fun EntryScreen(
             ) {
                 Text("Exibir extrato")
             }
-        }
     }
 
     if (showDatePicker) {
@@ -203,11 +233,98 @@ fun EntryScreen(
             },
         )
     }
+
+    if (showRecurrenceEndDatePicker) {
+        FinanceDatePickerDialog(
+            onDismiss = { showRecurrenceEndDatePicker = false },
+            onDateSelected = { selectedDate ->
+                onRecurrenceEndDateChange(formatDateForDisplay(selectedDate))
+                showRecurrenceEndDatePicker = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun RecurrenceFields(
+    isRecurring: Boolean,
+    hasEndDate: Boolean,
+    endDate: String,
+    onRecurringChange: (Boolean) -> Unit,
+    onEndDateEnabledChange: (Boolean) -> Unit,
+    onEndDateChange: (String) -> Unit,
+    onPickEndDateClick: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Recorrência mensal", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Cria próximas ocorrências automaticamente.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = isRecurring,
+                onCheckedChange = onRecurringChange,
+            )
+        }
+
+        if (isRecurring) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = hasEndDate,
+                    onCheckedChange = onEndDateEnabledChange,
+                )
+                Column {
+                    Text("Prazo definido", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = if (hasEndDate) "Gerar até a data final." else "Gerar próximos 12 meses.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (hasEndDate) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = endDate,
+                        onValueChange = onEndDateChange,
+                        modifier = Modifier.weight(1f),
+                        label = { Text("Data final") },
+                        placeholder = { Text("dd/mm/aaaa") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        singleLine = true,
+                    )
+                    OutlinedButton(
+                        onClick = onPickEndDateClick,
+                        modifier = Modifier.padding(top = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 15.dp),
+                    ) {
+                        Text("Escolher")
+                    }
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CategoryDropdown(
+    categories: List<CashFlowCategory>,
     selectedCategory: CashFlowCategory,
     onCategoryChange: (CashFlowCategory) -> Unit,
 ) {
@@ -231,7 +348,7 @@ private fun CategoryDropdown(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
-            CashFlowCategory.entries.forEach { category ->
+            categories.forEach { category ->
                 DropdownMenuItem(
                     text = { Text(category.label) },
                     onClick = {
@@ -289,12 +406,18 @@ private fun EntryScreenPreview() {
         Surface {
             EntryScreen(
                 state = EntryFormState(),
+                categories = CashFlowCategory.defaultCategories,
                 onAmountChange = {},
                 onDescriptionChange = {},
                 onDateChange = {},
                 onTypeChange = {},
                 onCategoryChange = {},
+                onNewCategoryNameChange = {},
+                onCreateCategoryClick = {},
                 onReceiptChange = {},
+                onRecurringChange = {},
+                onRecurrenceEndDateEnabledChange = {},
+                onRecurrenceEndDateChange = {},
                 onSaveClick = {},
                 onCancelEditingClick = {},
                 onStatementClick = {},

@@ -135,6 +135,55 @@ class CashFlowViewModelTest {
         assertEquals(false, csv.contains("Mercado"))
     }
 
+    @Test
+    fun saveRecurringEntryCreatesMonthlyOccurrences() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onAmountChange("39,90")
+        viewModel.onDescriptionChange("Netflix")
+        viewModel.onDateChange("10/07/2026")
+        viewModel.onTypeChange(CashFlowType.Expense)
+        viewModel.onCategoryChange(CashFlowCategory.Leisure)
+        viewModel.onRecurringChange(true)
+        viewModel.onRecurrenceEndDateEnabledChange(true)
+        viewModel.onRecurrenceEndDateChange("10/09/2026")
+        viewModel.saveEntry()
+        advanceUntilIdle()
+
+        val entries = viewModel.uiState.value.entries.sortedBy { it.date }
+        assertEquals(3, entries.size)
+        assertEquals(
+            listOf(
+                LocalDate.of(2026, 7, 10),
+                LocalDate.of(2026, 8, 10),
+                LocalDate.of(2026, 9, 10),
+            ),
+            entries.map { it.date },
+        )
+        assertEquals(3, viewModel.uiState.value.home.upcomingPayments.size)
+    }
+
+    @Test
+    fun planningBudgetAlertAppearsOnHomeWhenCategoryIsNearLimit() = runTest(testDispatcher) {
+        repository.seed(
+            entry(
+                id = 1,
+                amountInCents = 70_000,
+                description = "Mercado do mês",
+                date = LocalDate.now(),
+                category = CashFlowCategory.Food,
+            ),
+        )
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        val planningAlert = viewModel.uiState.value.planning.alerts.first()
+        assertEquals("Alimentação perto do limite", planningAlert.title)
+        assertEquals(PlanningAlertSeverity.Warning, planningAlert.severity)
+        assertEquals(planningAlert, viewModel.uiState.value.home.budgetAlerts.first())
+    }
+
     private fun createViewModel(): CashFlowViewModel =
         CashFlowViewModel(
             repository = repository,
@@ -163,7 +212,9 @@ class CashFlowViewModelTest {
 
 private class InMemoryCashFlowRepository : CashFlowRepository {
     private val entries = mutableListOf<CashFlowEntry>()
+    private val categories = CashFlowCategory.defaultCategories.toMutableList()
     private var nextId = 1L
+    private var nextCategoryId = 100L
 
     override fun save(entry: CashFlowEntry) {
         entries += entry.copy(id = nextId++)
@@ -181,6 +232,19 @@ private class InMemoryCashFlowRepository : CashFlowRepository {
     }
 
     override fun listAll(): List<CashFlowEntry> = entries.toList()
+
+    override fun listCategories(): List<CashFlowCategory> = categories.toList()
+
+    override fun createCategory(name: String): CashFlowCategory {
+        categories.firstOrNull { it.name == name }?.let { return it }
+        val category = CashFlowCategory(
+            id = nextCategoryId++,
+            name = name,
+            isDefault = false,
+        )
+        categories += category
+        return category
+    }
 
     fun seed(vararg seededEntries: CashFlowEntry) {
         entries += seededEntries

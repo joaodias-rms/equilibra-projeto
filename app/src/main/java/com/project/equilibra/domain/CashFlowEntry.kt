@@ -10,6 +10,7 @@ data class CashFlowEntry(
     val type: CashFlowType,
     val category: CashFlowCategory,
     val receipt: String,
+    val recurrence: CashFlowRecurrence = CashFlowRecurrence.None,
 )
 
 enum class CashFlowType {
@@ -17,16 +18,51 @@ enum class CashFlowType {
     Expense,
 }
 
-enum class CashFlowCategory(val label: String) {
-    Food("Alimentação"),
-    Transport("Transporte"),
-    Salary("Salário"),
-    Leisure("Lazer"),
-    Bills("Contas"),
-    Investments("Investimentos"),
-    Health("Saúde"),
-    Education("Educação"),
-    Other("Outros"),
+enum class CashFlowRecurrenceFrequency {
+    Monthly,
+}
+
+sealed interface CashFlowRecurrence {
+    data object None : CashFlowRecurrence
+
+    data class Scheduled(
+        val groupId: String,
+        val frequency: CashFlowRecurrenceFrequency,
+        val occurrenceIndex: Int,
+        val endDate: LocalDate?,
+    ) : CashFlowRecurrence
+}
+
+data class CashFlowCategory(
+    val id: Long,
+    val name: String,
+    val isDefault: Boolean = false,
+) {
+    val label: String = name
+
+    companion object {
+        val Food = CashFlowCategory(1, "Alimentação", isDefault = true)
+        val Transport = CashFlowCategory(2, "Transporte", isDefault = true)
+        val Salary = CashFlowCategory(3, "Salário", isDefault = true)
+        val Leisure = CashFlowCategory(4, "Lazer", isDefault = true)
+        val Bills = CashFlowCategory(5, "Contas", isDefault = true)
+        val Investments = CashFlowCategory(6, "Investimentos", isDefault = true)
+        val Health = CashFlowCategory(7, "Saúde", isDefault = true)
+        val Education = CashFlowCategory(8, "Educação", isDefault = true)
+        val Other = CashFlowCategory(9, "Outros", isDefault = true)
+
+        val defaultCategories = listOf(
+            Food,
+            Transport,
+            Salary,
+            Leisure,
+            Bills,
+            Investments,
+            Health,
+            Education,
+            Other,
+        )
+    }
 }
 
 enum class CashFlowPeriodFilter(val label: String) {

@@ -1,7 +1,10 @@
 package com.project.equilibra.ui.screens
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,11 +30,9 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +72,7 @@ fun StatementScreen(
     entries: List<CashFlowEntry>,
     summary: CashFlowSummary,
     categorySummaries: List<CategorySummary>,
+    categories: List<CashFlowCategory>,
     filters: StatementFilterState,
     isLoading: Boolean,
     onPeriodFilterChange: (CashFlowPeriodFilter) -> Unit,
@@ -91,67 +93,61 @@ fun StatementScreen(
     val context = LocalContext.current
     var entryPendingDeletion by remember { mutableStateOf<CashFlowEntry?>(null) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(title = { Text("Extrato") })
-        },
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item {
-                SummaryHeader(summary = summary)
-            }
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            SummaryHeader(summary = summary)
+        }
 
-            item {
-                OutlinedButton(onClick = onBackClick, modifier = Modifier.fillMaxWidth()) {
-                    Text("Novo lançamento")
-                }
+        item {
+            OutlinedButton(onClick = onBackClick, modifier = Modifier.fillMaxWidth()) {
+                Text("Novo lançamento")
             }
+        }
 
-            item {
-                StatementFilters(
-                    filters = filters,
-                    onPeriodFilterChange = onPeriodFilterChange,
-                    onCustomStartDateFilterChange = onCustomStartDateFilterChange,
-                    onCustomEndDateFilterChange = onCustomEndDateFilterChange,
-                    onCategoryFilterChange = onCategoryFilterChange,
-                    onTypeFilterChange = onTypeFilterChange,
-                    onMinAmountFilterChange = onMinAmountFilterChange,
-                    onMaxAmountFilterChange = onMaxAmountFilterChange,
-                    onSearchQueryChange = onSearchQueryChange,
-                    onSortOptionChange = onSortOptionChange,
-                    onClearFiltersClick = onClearFiltersClick,
-                )
-            }
+        item {
+            StatementFilters(
+                filters = filters,
+                categories = categories,
+                onPeriodFilterChange = onPeriodFilterChange,
+                onCustomStartDateFilterChange = onCustomStartDateFilterChange,
+                onCustomEndDateFilterChange = onCustomEndDateFilterChange,
+                onCategoryFilterChange = onCategoryFilterChange,
+                onTypeFilterChange = onTypeFilterChange,
+                onMinAmountFilterChange = onMinAmountFilterChange,
+                onMaxAmountFilterChange = onMaxAmountFilterChange,
+                onSearchQueryChange = onSearchQueryChange,
+                onSortOptionChange = onSortOptionChange,
+                onClearFiltersClick = onClearFiltersClick,
+            )
+        }
 
-            item {
-                DashboardSection(
-                    entriesCount = entries.size,
-                    categorySummaries = categorySummaries,
-                    onExportCsvClick = {
-                        shareCsv(
-                            context = context,
-                            csvContent = onExportCsvClick(),
-                        )
-                    },
-                )
-            }
-
-            when {
-                isLoading -> item { Text("Carregando lançamentos...") }
-                entries.isEmpty() -> item { EmptyStatement() }
-                else -> items(entries, key = { it.id }) { entry ->
-                    EntryCard(
-                        entry = entry,
-                        onEditClick = onEditClick,
-                        onDeleteClick = { entryPendingDeletion = entry },
+        item {
+            DashboardSection(
+                entriesCount = entries.size,
+                categorySummaries = categorySummaries,
+                onExportCsvClick = {
+                    shareCsv(
+                        context = context,
+                        csvContent = onExportCsvClick(),
                     )
-                }
+                },
+            )
+        }
+
+        when {
+            isLoading -> item { Text("Carregando lançamentos...") }
+            entries.isEmpty() -> item { EmptyStatement() }
+            else -> items(entries, key = { it.id }) { entry ->
+                EntryCard(
+                    entry = entry,
+                    onEditClick = onEditClick,
+                    onDeleteClick = { entryPendingDeletion = entry },
+                )
             }
         }
     }
@@ -216,6 +212,7 @@ private fun SummaryHeader(summary: CashFlowSummary) {
 @Composable
 private fun StatementFilters(
     filters: StatementFilterState,
+    categories: List<CashFlowCategory>,
     onPeriodFilterChange: (CashFlowPeriodFilter) -> Unit,
     onCustomStartDateFilterChange: (String) -> Unit,
     onCustomEndDateFilterChange: (String) -> Unit,
@@ -227,91 +224,131 @@ private fun StatementFilters(
     onSortOptionChange: (CashFlowSortOption) -> Unit,
     onClearFiltersClick: () -> Unit,
 ) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    var expanded by remember { mutableStateOf(false) }
+
+    ElevatedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(),
+    ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Filtros", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(
-                value = filters.searchQuery,
-                onValueChange = onSearchQueryChange,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Buscar por nome") },
-                singleLine = true,
-            )
-            PeriodDropdown(
-                selectedPeriod = filters.period,
-                onPeriodFilterChange = onPeriodFilterChange,
-            )
-            SortDropdown(
-                selectedSortOption = filters.sortOption,
-                onSortOptionChange = onSortOptionChange,
-            )
-            if (filters.period == CashFlowPeriodFilter.Custom) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = filters.customStartDate,
-                        onValueChange = onCustomStartDateFilterChange,
-                        modifier = Modifier.weight(1f),
-                        label = { Text("Início") },
-                        placeholder = { Text("dd/mm/aaaa") },
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = filters.customEndDate,
-                        onValueChange = onCustomEndDateFilterChange,
-                        modifier = Modifier.weight(1f),
-                        label = { Text("Fim") },
-                        placeholder = { Text("dd/mm/aaaa") },
-                        singleLine = true,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Filtros", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = filters.summaryLabel(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) "Recolher" else "Expandir")
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CategoryFilterDropdown(
-                    selectedCategory = filters.category,
-                    onCategoryFilterChange = onCategoryFilterChange,
-                    modifier = Modifier.weight(1f),
-                )
-                TypeFilterDropdown(
-                    selectedType = filters.type,
-                    onTypeFilterChange = onTypeFilterChange,
-                    modifier = Modifier.weight(1f),
-                )
+
+            AnimatedVisibility(visible = expanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = filters.searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Buscar por nome") },
+                        singleLine = true,
+                    )
+                    PeriodDropdown(
+                        selectedPeriod = filters.period,
+                        onPeriodFilterChange = onPeriodFilterChange,
+                    )
+                    SortDropdown(
+                        selectedSortOption = filters.sortOption,
+                        onSortOptionChange = onSortOptionChange,
+                    )
+                    if (filters.period == CashFlowPeriodFilter.Custom) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = filters.customStartDate,
+                                onValueChange = onCustomStartDateFilterChange,
+                                modifier = Modifier.weight(1f),
+                                label = { Text("Início") },
+                                placeholder = { Text("dd/mm/aaaa") },
+                                singleLine = true,
+                            )
+                            OutlinedTextField(
+                                value = filters.customEndDate,
+                                onValueChange = onCustomEndDateFilterChange,
+                                modifier = Modifier.weight(1f),
+                                label = { Text("Fim") },
+                                placeholder = { Text("dd/mm/aaaa") },
+                                singleLine = true,
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CategoryFilterDropdown(
+                            categories = categories,
+                            selectedCategory = filters.category,
+                            onCategoryFilterChange = onCategoryFilterChange,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TypeFilterDropdown(
+                            selectedType = filters.type,
+                            onTypeFilterChange = onTypeFilterChange,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = filters.minAmount,
+                            onValueChange = onMinAmountFilterChange,
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Valor mín.") },
+                            prefix = { Text("R$") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = filters.maxAmount,
+                            onValueChange = onMaxAmountFilterChange,
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Valor máx.") },
+                            prefix = { Text("R$") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                        )
+                    }
+                    filters.errorMessage?.let { message ->
+                        Text(
+                            text = message,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onClearFiltersClick,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Limpar filtros")
+                    }
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = filters.minAmount,
-                    onValueChange = onMinAmountFilterChange,
-                    modifier = Modifier.weight(1f),
-                    label = { Text("Valor mín.") },
-                    prefix = { Text("R$") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = filters.maxAmount,
-                    onValueChange = onMaxAmountFilterChange,
-                    modifier = Modifier.weight(1f),
-                    label = { Text("Valor máx.") },
-                    prefix = { Text("R$") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                )
-            }
-            filters.errorMessage?.let { message ->
+
+            if (!expanded && filters.errorMessage != null) {
                 Text(
-                    text = message,
+                    text = filters.errorMessage,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-            }
-            OutlinedButton(
-                onClick = onClearFiltersClick,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Limpar filtros")
             }
         }
     }
@@ -451,6 +488,7 @@ private fun SortDropdown(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CategoryFilterDropdown(
+    categories: List<CashFlowCategory>,
     selectedCategory: CashFlowCategory?,
     onCategoryFilterChange: (CashFlowCategory?) -> Unit,
     modifier: Modifier = Modifier,
@@ -483,7 +521,7 @@ private fun CategoryFilterDropdown(
                     expanded = false
                 },
             )
-            CashFlowCategory.entries.forEach { category ->
+            categories.forEach { category ->
                 DropdownMenuItem(
                     text = { Text(category.label) },
                     onClick = {
@@ -658,6 +696,24 @@ private fun EmptyStatement() {
     }
 }
 
+private fun StatementFilterState.summaryLabel(): String {
+    val activeFilters = buildList {
+        add(period.label)
+        category?.let { add(it.label) }
+        type?.let { add(it.label()) }
+        if (searchQuery.isNotBlank()) add("Busca: $searchQuery")
+        if (minAmount.isNotBlank()) add("Mín. R$ $minAmount")
+        if (maxAmount.isNotBlank()) add("Máx. R$ $maxAmount")
+        if (period == CashFlowPeriodFilter.Custom) {
+            val start = customStartDate.ifBlank { "..." }
+            val end = customEndDate.ifBlank { "..." }
+            add("$start a $end")
+        }
+    }
+
+    return activeFilters.joinToString(separator = " • ")
+}
+
 private fun shareCsv(context: android.content.Context, csvContent: String) {
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
         type = "text/csv"
@@ -695,6 +751,7 @@ private fun StatementScreenPreview() {
                 ),
                 summary = CashFlowSummary(350000, 120000),
                 categorySummaries = listOf(CategorySummary(CashFlowCategory.Bills, 120000)),
+                categories = CashFlowCategory.defaultCategories,
                 filters = StatementFilterState(),
                 isLoading = false,
                 onPeriodFilterChange = {},

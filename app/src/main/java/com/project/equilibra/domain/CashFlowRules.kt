@@ -211,6 +211,35 @@ fun validateCashFlowInput(
     )
 }
 
+fun generateRecurringEntries(
+    firstEntry: CashFlowEntry,
+    endDate: LocalDate?,
+    groupId: String,
+    openEndedOccurrences: Int = 12,
+): List<CashFlowEntry> {
+    val occurrenceCount = if (endDate == null) {
+        openEndedOccurrences.coerceAtLeast(1)
+    } else {
+        generateSequence(firstEntry.date) { it.plusMonths(1) }
+            .takeWhile { !it.isAfter(endDate) }
+            .count()
+            .coerceAtLeast(1)
+    }
+
+    return (0 until occurrenceCount).map { index ->
+        firstEntry.copy(
+            id = if (index == 0) firstEntry.id else 0,
+            date = firstEntry.date.plusMonths(index.toLong()),
+            recurrence = CashFlowRecurrence.Scheduled(
+                groupId = groupId,
+                frequency = CashFlowRecurrenceFrequency.Monthly,
+                occurrenceIndex = index,
+                endDate = endDate,
+            ),
+        )
+    }
+}
+
 sealed interface CashFlowInputResult {
     data class Valid(val entry: CashFlowEntry) : CashFlowInputResult
     data class Invalid(val message: String) : CashFlowInputResult
