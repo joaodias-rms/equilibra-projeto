@@ -34,6 +34,8 @@ import com.project.equilibra.domain.CashFlowType
 import com.project.equilibra.domain.CategorySummary
 import com.project.equilibra.domain.formatMoney
 import com.project.equilibra.ui.localizedLabel
+import com.project.equilibra.ui.localizedMessage
+import com.project.equilibra.ui.localizedTitle
 import com.project.equilibra.ui.theme.EquilibraExpenseDark
 import com.project.equilibra.ui.theme.EquilibraExpenseLight
 import com.project.equilibra.ui.theme.EquilibraIncomeDark
@@ -309,13 +311,13 @@ private fun AlertLine(alert: PlanningAlert) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
-            text = alert.title,
+            text = alert.localizedTitle(),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
             color = color,
         )
         Text(
-            text = alert.message,
+            text = alert.localizedMessage(),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
