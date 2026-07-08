@@ -25,14 +25,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.project.equilibra.R
 import com.project.equilibra.domain.CashFlowCategory
 import com.project.equilibra.domain.CashFlowEntry
 import com.project.equilibra.domain.CashFlowType
 import com.project.equilibra.domain.formatDateForDisplay
 import com.project.equilibra.domain.formatMoney
+import com.project.equilibra.ui.localizedLabel
 import com.project.equilibra.ui.theme.EquilibraTheme
 import com.project.equilibra.viewmodel.BalanceProjectionPoint
 import com.project.equilibra.viewmodel.BudgetStatus
@@ -42,9 +45,9 @@ import com.project.equilibra.viewmodel.PlanningAlertSeverity
 import com.project.equilibra.viewmodel.PlanningDashboardState
 import java.time.LocalDate
 
-private enum class PlanningTab(val label: String) {
-    Goals("Metas"),
-    Planning("Planejamento"),
+private enum class PlanningTab(val labelRes: Int) {
+    Goals(R.string.goals_tab),
+    Planning(R.string.planning_tab),
 }
 
 @Composable
@@ -59,7 +62,7 @@ fun PlanningScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "Metas e Planejamento",
+                text = stringResource(R.string.planning_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -68,7 +71,7 @@ fun PlanningScreen(
                     Tab(
                         selected = selectedTab == tab,
                         onClick = { selectedTab = tab },
-                        text = { Text(tab.label) },
+                        text = { Text(stringResource(tab.labelRes)) },
                     )
                 }
             }
@@ -90,20 +93,20 @@ private fun GoalsContent(state: PlanningDashboardState) {
     ) {
         item {
             SummaryCard(
-                title = "Resumo geral",
-                primary = "${state.goals.size} meta(s) ativa(s)",
-                secondary = "Saldo previsto: ${formatMoney(state.expectedBalanceInCents)}",
+                title = stringResource(R.string.general_summary),
+                primary = stringResource(R.string.active_goals_count, state.goals.size),
+                secondary = stringResource(R.string.expected_balance_label, formatMoney(state.expectedBalanceInCents)),
             )
         }
         state.mainGoal?.let { goal ->
             item {
-                GoalCard(title = "Meta principal", goal = goal)
+                GoalCard(title = stringResource(R.string.main_goal), goal = goal)
             }
         }
         item {
-            SectionCard(title = "Lista de metas") {
+            SectionCard(title = stringResource(R.string.goals_list)) {
                 if (state.goals.isEmpty()) {
-                    MutedText("Nenhuma meta cadastrada.")
+                    MutedText(stringResource(R.string.no_goals))
                 } else {
                     state.goals.forEach { goal ->
                         GoalProgressLine(goal = goal)
@@ -112,17 +115,17 @@ private fun GoalsContent(state: PlanningDashboardState) {
             }
         }
         item {
-            GoalCard(title = "Reserva de emergência", goal = state.emergencyReserve)
+            GoalCard(title = stringResource(R.string.emergency_reserve), goal = state.emergencyReserve)
         }
         item {
-            SectionCard(title = "Criar meta") {
+            SectionCard(title = stringResource(R.string.create_goal)) {
                 Text(
-                    text = "Exemplo: guardar ${formatMoney(500_000)} para uma viagem.",
+                    text = stringResource(R.string.create_goal_example, formatMoney(500_000)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedButton(onClick = {}) {
-                    Text("Nova meta")
+                    Text(stringResource(R.string.new_goal))
                 }
             }
         }
@@ -138,25 +141,25 @@ private fun PlanningContent(state: PlanningDashboardState) {
     ) {
         item {
             SummaryCard(
-                title = "Saldo previsto",
+                title = stringResource(R.string.expected_balance),
                 primary = formatMoney(state.expectedBalanceInCents),
-                secondary = "Considera lançamentos recorrentes e agendados.",
+                secondary = stringResource(R.string.expected_balance_description),
             )
         }
         item {
-            BudgetCard(title = "Orçamento geral", budget = state.generalBudget)
+            BudgetCard(title = stringResource(R.string.general_budget), budget = state.generalBudget)
         }
         item {
-            SectionCard(title = "Orçamento por categoria") {
+            SectionCard(title = stringResource(R.string.budget_by_category)) {
                 state.categoryBudgets.forEach { budget ->
                     BudgetProgressLine(budget = budget)
                 }
             }
         }
         item {
-            SectionCard(title = "Alertas") {
+            SectionCard(title = stringResource(R.string.alerts)) {
                 if (state.alerts.isEmpty()) {
-                    MutedText("Nenhum limite próximo ou ultrapassado.")
+                    MutedText(stringResource(R.string.no_alerts))
                 } else {
                     state.alerts.forEach { alert ->
                         AlertLine(alert = alert)
@@ -165,9 +168,9 @@ private fun PlanningContent(state: PlanningDashboardState) {
             }
         }
         item {
-            SectionCard(title = "Próximos lançamentos") {
+            SectionCard(title = stringResource(R.string.upcoming_entries)) {
                 if (state.upcomingEntries.isEmpty()) {
-                    MutedText("Nenhum lançamento agendado.")
+                    MutedText(stringResource(R.string.no_scheduled_entry))
                 } else {
                     state.upcomingEntries.forEach { entry ->
                         Row(
@@ -186,7 +189,7 @@ private fun PlanningContent(state: PlanningDashboardState) {
             }
         }
         item {
-            SectionCard(title = "Projeção futura") {
+            SectionCard(title = stringResource(R.string.future_projection)) {
                 state.projection.forEach { point ->
                     ProjectionLine(point = point)
                 }
@@ -262,7 +265,7 @@ private fun GoalProgressLine(goal: FinancialGoalState) {
             progress = { goal.progress },
             modifier = Modifier.fillMaxWidth(),
         )
-        MutedText("${formatMoney(goal.currentInCents)} de ${formatMoney(goal.targetInCents)}")
+        MutedText(stringResource(R.string.progress_of, formatMoney(goal.currentInCents), formatMoney(goal.targetInCents)))
     }
 }
 
@@ -283,14 +286,14 @@ private fun BudgetProgressLine(budget: BudgetStatus) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(budget.title, style = MaterialTheme.typography.bodyLarge)
+            Text(budget.category?.localizedLabel() ?: budget.title, style = MaterialTheme.typography.bodyLarge)
             Text("${(budget.usage * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
         }
         LinearProgressIndicator(
             progress = { budget.usage.coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth(),
         )
-        MutedText("${formatMoney(budget.spentInCents)} de ${formatMoney(budget.limitInCents)}")
+        MutedText(stringResource(R.string.progress_of, formatMoney(budget.spentInCents), formatMoney(budget.limitInCents)))
     }
 }
 

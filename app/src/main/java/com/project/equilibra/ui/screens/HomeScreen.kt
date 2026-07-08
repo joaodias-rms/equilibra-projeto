@@ -22,15 +22,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.project.equilibra.R
 import com.project.equilibra.domain.CashFlowCategory
 import com.project.equilibra.domain.CashFlowEntry
 import com.project.equilibra.domain.CashFlowSummary
 import com.project.equilibra.domain.CashFlowType
 import com.project.equilibra.domain.CategorySummary
 import com.project.equilibra.domain.formatMoney
+import com.project.equilibra.ui.localizedLabel
 import com.project.equilibra.ui.theme.EquilibraExpenseDark
 import com.project.equilibra.ui.theme.EquilibraExpenseLight
 import com.project.equilibra.ui.theme.EquilibraIncomeDark
@@ -67,7 +70,7 @@ fun HomeScreen(
         }
         if (state.budgetAlerts.isNotEmpty()) {
             item {
-                HomeSection(title = "Alertas de orçamento") {
+                HomeSection(title = stringResource(R.string.budget_alerts)) {
                     state.budgetAlerts.forEach { alert ->
                         AlertLine(alert = alert)
                     }
@@ -75,9 +78,9 @@ fun HomeScreen(
             }
         }
         item {
-            HomeSection(title = "Próximos pagamentos") {
+            HomeSection(title = stringResource(R.string.upcoming_payments)) {
                 if (state.upcomingPayments.isEmpty()) {
-                    EmptyText("Nenhum pagamento próximo.")
+                    EmptyText(stringResource(R.string.no_upcoming_payment))
                 } else {
                     state.upcomingPayments.forEach { entry ->
                         HomeLine(
@@ -90,13 +93,13 @@ fun HomeScreen(
             }
         }
         item {
-            HomeSection(title = "Principais gastos") {
+            HomeSection(title = stringResource(R.string.top_expenses)) {
                 if (state.topExpenses.isEmpty()) {
-                    EmptyText("Sem despesas no mês.")
+                    EmptyText(stringResource(R.string.no_month_expense))
                 } else {
                     state.topExpenses.forEach { summary ->
-                        HomeLine(
-                            title = summary.category.label,
+                            HomeLine(
+                                title = summary.category.localizedLabel(),
                             trailing = formatMoney(summary.totalInCents),
                         )
                     }
@@ -104,9 +107,9 @@ fun HomeScreen(
             }
         }
         item {
-            HomeSection(title = "Últimas movimentações") {
+            HomeSection(title = stringResource(R.string.latest_movements)) {
                 if (state.latestEntries.isEmpty()) {
-                    EmptyText("Nenhuma movimentação lançada.")
+                    EmptyText(stringResource(R.string.no_movements))
                 } else {
                     state.latestEntries.forEach { entry ->
                         MovementLine(entry = entry)
@@ -134,13 +137,13 @@ private fun BalanceCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "Olá, $userName",
+                text = stringResource(R.string.hello_user, userName),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
             Column {
                 Text(
-                    text = "Saldo disponível",
+                    text = stringResource(R.string.available_balance),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
                 )
@@ -155,7 +158,7 @@ private fun BalanceCard(
                 onClick = onNewTransactionClick,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("+ Nova transação")
+                Text(stringResource(R.string.new_transaction_plus))
             }
         }
     }
@@ -165,13 +168,13 @@ private fun BalanceCard(
 private fun MonthlySummaryRow(summary: CashFlowSummary) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         MonthlySummaryCard(
-            title = "Entradas do mês",
+            title = stringResource(R.string.monthly_income),
             amountInCents = summary.totalIncomeInCents,
             color = if (isSystemInDarkTheme()) EquilibraIncomeDark else EquilibraIncomeLight,
             modifier = Modifier.weight(1f),
         )
         MonthlySummaryCard(
-            title = "Saídas do mês",
+            title = stringResource(R.string.monthly_expense),
             amountInCents = summary.totalExpenseInCents,
             color = if (isSystemInDarkTheme()) EquilibraExpenseDark else EquilibraExpenseLight,
             modifier = Modifier.weight(1f),
@@ -328,11 +331,12 @@ private fun EmptyText(text: String) {
     )
 }
 
+@Composable
 private fun LocalDate.homeDateLabel(): String =
     if (isEqual(LocalDate.now())) {
-        "Hoje"
+        stringResource(R.string.today)
     } else {
-        format(DateTimeFormatter.ofPattern("dd MMM", Locale.forLanguageTag("pt-BR")))
+        format(DateTimeFormatter.ofPattern("dd MMM", Locale.getDefault()))
     }
 
 @Preview

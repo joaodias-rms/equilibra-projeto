@@ -53,6 +53,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.project.equilibra.BuildConfig
+import com.project.equilibra.R
 import com.project.equilibra.ui.theme.EquilibraBackgroundLight
 import com.project.equilibra.ui.theme.EquilibraPrimaryLight
 import com.project.equilibra.ui.theme.EquilibraSecondaryLight
@@ -61,6 +62,7 @@ import com.project.equilibra.ui.theme.EquilibraTheme
 import com.project.equilibra.viewmodel.AuthUiState
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.ui.res.stringResource
 
 @Composable
 fun LoginScreen(
@@ -137,13 +139,13 @@ private fun LoginForm(
     ) {
         Spacer(modifier = Modifier.height(164.dp))
         Text(
-            text = "Equilibra",
+            text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
         )
         Text(
-            text = "Entre para acessar seu controle financeiro.",
+            text = stringResource(R.string.login_subtitle),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -158,7 +160,7 @@ private fun LoginForm(
                 value = state.email,
                 onValueChange = onEmailChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("E-mail") },
+                label = { Text(stringResource(R.string.email)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
             )
@@ -166,7 +168,7 @@ private fun LoginForm(
                 value = state.password,
                 onValueChange = onPasswordChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Senha") },
+                label = { Text(stringResource(R.string.password)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
@@ -185,20 +187,20 @@ private fun LoginForm(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.isLoading,
             ) {
-                Text(if (state.isLoading) "Entrando..." else "Entrar")
+                Text(if (state.isLoading) stringResource(R.string.signing_in) else stringResource(R.string.sign_in))
             }
             OutlinedButton(
                 onClick = onSignUpClick,
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.isLoading,
             ) {
-                Text("Criar conta")
+                Text(stringResource(R.string.create_account))
             }
         }
 
         Spacer(modifier = Modifier.weight(1f))
         Text(
-            text = "Versão ${BuildConfig.VERSION_NAME}",
+            text = stringResource(R.string.version_name, BuildConfig.VERSION_NAME),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 18.dp),

@@ -21,9 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.project.equilibra.R
 import com.project.equilibra.auth.data.DisabledAuthRepository
 import com.project.equilibra.auth.data.FirebaseAuthRepository
 import com.project.equilibra.data.local.CashFlowDatabase
@@ -45,7 +47,7 @@ private enum class AppScreen {
 
 private data class BottomDestination(
     val screen: AppScreen,
-    val label: String,
+    val labelRes: Int,
     val icon: ImageVector,
 )
 
@@ -195,22 +197,22 @@ private fun EquilibraBottomNavigation(
     val destinations = listOf(
         BottomDestination(
             screen = AppScreen.Home,
-            label = "Home",
+            labelRes = R.string.nav_home,
             icon = Icons.Filled.Home,
         ),
         BottomDestination(
             screen = AppScreen.Entry,
-            label = "Novo",
+            labelRes = R.string.nav_new_entry,
             icon = Icons.Filled.AddCircle,
         ),
         BottomDestination(
             screen = AppScreen.Statement,
-            label = "Extrato",
+            labelRes = R.string.nav_statement,
             icon = Icons.AutoMirrored.Filled.ReceiptLong,
         ),
         BottomDestination(
             screen = AppScreen.Planning,
-            label = "Metas e planejamento",
+            labelRes = R.string.nav_planning,
             icon = Icons.AutoMirrored.Filled.TrendingUp,
         ),
     )
@@ -223,7 +225,7 @@ private fun EquilibraBottomNavigation(
                 icon = {
                     Icon(
                         imageVector = destination.icon,
-                        contentDescription = destination.label,
+                        contentDescription = stringResource(destination.labelRes),
                     )
                 },
             )

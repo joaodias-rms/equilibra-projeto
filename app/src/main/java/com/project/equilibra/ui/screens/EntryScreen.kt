@@ -35,12 +35,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.project.equilibra.R
 import com.project.equilibra.domain.CashFlowCategory
 import com.project.equilibra.domain.CashFlowType
 import com.project.equilibra.domain.formatDateForDisplay
+import com.project.equilibra.ui.localizedLabel
 import com.project.equilibra.ui.theme.EquilibraTheme
 import com.project.equilibra.viewmodel.EntryFormState
 import java.time.Instant
@@ -77,11 +80,11 @@ fun EntryScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            text = if (state.isEditing) "Editar lançamento" else "Novo lançamento",
+            text = if (state.isEditing) stringResource(R.string.edit_entry_title) else stringResource(R.string.new_entry_title),
             style = MaterialTheme.typography.headlineSmall,
         )
         Text(
-            text = "Registre receitas e despesas para acompanhar seu fluxo de caixa.",
+            text = stringResource(R.string.entry_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -90,7 +93,7 @@ fun EntryScreen(
                 value = state.amount,
                 onValueChange = onAmountChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Valor") },
+                label = { Text(stringResource(R.string.amount)) },
                 prefix = { Text("R$") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
@@ -100,8 +103,8 @@ fun EntryScreen(
                 value = state.description,
                 onValueChange = onDescriptionChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Descrição") },
-                placeholder = { Text("Ex.: Salário, Aluguel") },
+                label = { Text(stringResource(R.string.description)) },
+                placeholder = { Text(stringResource(R.string.description_placeholder)) },
                 singleLine = true,
             )
 
@@ -113,8 +116,8 @@ fun EntryScreen(
                     value = state.date,
                     onValueChange = onDateChange,
                     modifier = Modifier.weight(1f),
-                    label = { Text("Data") },
-                    placeholder = { Text("dd/mm/aaaa") },
+                    label = { Text(stringResource(R.string.date)) },
+                    placeholder = { Text(stringResource(R.string.date_placeholder)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     singleLine = true,
                 )
@@ -123,24 +126,24 @@ fun EntryScreen(
                     modifier = Modifier.padding(top = 8.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 15.dp),
                 ) {
-                    Text("Escolher")
+                    Text(stringResource(R.string.choose))
                 }
             }
 
             Text(
-                text = "Tipo",
+                text = stringResource(R.string.type),
                 style = MaterialTheme.typography.titleMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = state.type == CashFlowType.Income,
                     onClick = { onTypeChange(CashFlowType.Income) },
-                    label = { Text("Receita") },
+                    label = { Text(stringResource(R.string.income)) },
                 )
                 FilterChip(
                     selected = state.type == CashFlowType.Expense,
                     onClick = { onTypeChange(CashFlowType.Expense) },
-                    label = { Text("Despesa") },
+                    label = { Text(stringResource(R.string.expense)) },
                 )
             }
 
@@ -155,8 +158,8 @@ fun EntryScreen(
                     value = state.newCategoryName,
                     onValueChange = onNewCategoryNameChange,
                     modifier = Modifier.weight(1f),
-                    label = { Text("Nova categoria") },
-                    placeholder = { Text("Ex.: Pets") },
+                    label = { Text(stringResource(R.string.new_category)) },
+                    placeholder = { Text(stringResource(R.string.new_category_placeholder)) },
                     singleLine = true,
                 )
                 OutlinedButton(
@@ -164,7 +167,7 @@ fun EntryScreen(
                     modifier = Modifier.padding(top = 8.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 15.dp),
                 ) {
-                    Text("Adicionar")
+                    Text(stringResource(R.string.add))
                 }
             }
 
@@ -172,8 +175,8 @@ fun EntryScreen(
                 value = state.receipt,
                 onValueChange = onReceiptChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Comprovante") },
-                placeholder = { Text("Ex.: nota fiscal, link ou código") },
+                label = { Text(stringResource(R.string.receipt)) },
+                placeholder = { Text(stringResource(R.string.receipt_placeholder)) },
                 minLines = 2,
             )
 
@@ -206,21 +209,21 @@ fun EntryScreen(
                 onClick = onSaveClick,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(if (state.isEditing) "Atualizar" else "Salvar")
+                Text(if (state.isEditing) stringResource(R.string.update) else stringResource(R.string.save))
             }
             if (state.isEditing) {
                 OutlinedButton(
                     onClick = onCancelEditingClick,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Cancelar edição")
+                    Text(stringResource(R.string.cancel_editing))
                 }
             }
             OutlinedButton(
                 onClick = onStatementClick,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Exibir extrato")
+                Text(stringResource(R.string.show_statement))
             }
     }
 
@@ -262,9 +265,9 @@ private fun RecurrenceFields(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Recorrência mensal", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.monthly_recurrence), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = "Cria próximas ocorrências automaticamente.",
+                    text = stringResource(R.string.monthly_recurrence_description),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -285,9 +288,13 @@ private fun RecurrenceFields(
                     onCheckedChange = onEndDateEnabledChange,
                 )
                 Column {
-                    Text("Prazo definido", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.defined_term), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        text = if (hasEndDate) "Gerar até a data final." else "Gerar próximos 12 meses.",
+                        text = if (hasEndDate) {
+                            stringResource(R.string.generate_until_end_date)
+                        } else {
+                            stringResource(R.string.generate_next_12_months)
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -303,8 +310,8 @@ private fun RecurrenceFields(
                         value = endDate,
                         onValueChange = onEndDateChange,
                         modifier = Modifier.weight(1f),
-                        label = { Text("Data final") },
-                        placeholder = { Text("dd/mm/aaaa") },
+                        label = { Text(stringResource(R.string.end_date)) },
+                        placeholder = { Text(stringResource(R.string.date_placeholder)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         singleLine = true,
                     )
@@ -313,7 +320,7 @@ private fun RecurrenceFields(
                         modifier = Modifier.padding(top = 8.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 15.dp),
                     ) {
-                        Text("Escolher")
+                        Text(stringResource(R.string.choose))
                     }
                 }
             }
@@ -335,13 +342,13 @@ private fun CategoryDropdown(
         onExpandedChange = { expanded = it },
     ) {
         OutlinedTextField(
-            value = selectedCategory.label,
+            value = selectedCategory.localizedLabel(),
             onValueChange = {},
             modifier = Modifier
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                 .fillMaxWidth(),
             readOnly = true,
-            label = { Text("Categoria") },
+            label = { Text(stringResource(R.string.category)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
         )
         ExposedDropdownMenu(
@@ -350,7 +357,7 @@ private fun CategoryDropdown(
         ) {
             categories.forEach { category ->
                 DropdownMenuItem(
-                    text = { Text(category.label) },
+                    text = { Text(category.localizedLabel()) },
                     onClick = {
                         onCategoryChange(category)
                         expanded = false
@@ -386,12 +393,12 @@ private fun FinanceDatePickerDialog(
                     }
                 },
             ) {
-                Text("Selecionar")
+                Text(stringResource(R.string.select))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+                Text(stringResource(R.string.cancel))
             }
         },
     ) {

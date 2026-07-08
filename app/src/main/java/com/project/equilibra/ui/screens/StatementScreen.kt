@@ -41,9 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.project.equilibra.R
 import com.project.equilibra.domain.CashFlowCategory
 import com.project.equilibra.domain.CashFlowEntry
 import com.project.equilibra.domain.CashFlowPeriodFilter
@@ -53,7 +55,7 @@ import com.project.equilibra.domain.CashFlowType
 import com.project.equilibra.domain.CategorySummary
 import com.project.equilibra.domain.formatDateForDisplay
 import com.project.equilibra.domain.formatMoney
-import com.project.equilibra.domain.label
+import com.project.equilibra.ui.localizedLabel
 import com.project.equilibra.ui.theme.EquilibraExpenseContainerDark
 import com.project.equilibra.ui.theme.EquilibraExpenseContainerLight
 import com.project.equilibra.ui.theme.EquilibraExpenseDark
@@ -105,7 +107,7 @@ fun StatementScreen(
 
         item {
             OutlinedButton(onClick = onBackClick, modifier = Modifier.fillMaxWidth()) {
-                Text("Novo lançamento")
+                Text(stringResource(R.string.new_entry_button))
             }
         }
 
@@ -134,13 +136,14 @@ fun StatementScreen(
                     shareCsv(
                         context = context,
                         csvContent = onExportCsvClick(),
+                        chooserTitle = context.getString(R.string.csv_share_title),
                     )
                 },
             )
         }
 
         when {
-            isLoading -> item { Text("Carregando lançamentos...") }
+            isLoading -> item { Text(stringResource(R.string.loading_entries)) }
             entries.isEmpty() -> item { EmptyStatement() }
             else -> items(entries, key = { it.id }) { entry ->
                 EntryCard(
@@ -155,8 +158,8 @@ fun StatementScreen(
     entryPendingDeletion?.let { entry ->
         AlertDialog(
             onDismissRequest = { entryPendingDeletion = null },
-            title = { Text("Excluir lançamento") },
-            text = { Text("Deseja excluir \"${entry.description}\"? Esta ação não pode ser desfeita.") },
+            title = { Text(stringResource(R.string.delete_entry_title)) },
+            text = { Text(stringResource(R.string.delete_entry_message, entry.description)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -164,12 +167,12 @@ fun StatementScreen(
                         entryPendingDeletion = null
                     },
                 ) {
-                    Text("Excluir")
+                    Text(stringResource(R.string.delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { entryPendingDeletion = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.cancel))
                 }
             },
         )
@@ -189,7 +192,7 @@ private fun SummaryHeader(summary: CashFlowSummary) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "Saldo do período",
+                text = stringResource(R.string.period_balance),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
@@ -202,8 +205,8 @@ private fun SummaryHeader(summary: CashFlowSummary) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("Receitas: ${formatMoney(summary.totalIncomeInCents)}")
-                Text("Despesas: ${formatMoney(summary.totalExpenseInCents)}")
+                Text(stringResource(R.string.income_summary, formatMoney(summary.totalIncomeInCents)))
+                Text(stringResource(R.string.expense_summary, formatMoney(summary.totalExpenseInCents)))
             }
         }
     }
@@ -245,7 +248,7 @@ private fun StatementFilters(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Filtros", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.filters), style = MaterialTheme.typography.titleMedium)
                     Text(
                         text = filters.summaryLabel(),
                         style = MaterialTheme.typography.bodyMedium,
@@ -253,7 +256,7 @@ private fun StatementFilters(
                     )
                 }
                 TextButton(onClick = { expanded = !expanded }) {
-                    Text(if (expanded) "Recolher" else "Expandir")
+                    Text(if (expanded) stringResource(R.string.collapse) else stringResource(R.string.expand))
                 }
             }
 
@@ -263,7 +266,7 @@ private fun StatementFilters(
                         value = filters.searchQuery,
                         onValueChange = onSearchQueryChange,
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Buscar por nome") },
+                        label = { Text(stringResource(R.string.search_by_name)) },
                         singleLine = true,
                     )
                     PeriodDropdown(
@@ -280,16 +283,16 @@ private fun StatementFilters(
                                 value = filters.customStartDate,
                                 onValueChange = onCustomStartDateFilterChange,
                                 modifier = Modifier.weight(1f),
-                                label = { Text("Início") },
-                                placeholder = { Text("dd/mm/aaaa") },
+                                label = { Text(stringResource(R.string.start)) },
+                                placeholder = { Text(stringResource(R.string.date_placeholder)) },
                                 singleLine = true,
                             )
                             OutlinedTextField(
                                 value = filters.customEndDate,
                                 onValueChange = onCustomEndDateFilterChange,
                                 modifier = Modifier.weight(1f),
-                                label = { Text("Fim") },
-                                placeholder = { Text("dd/mm/aaaa") },
+                                label = { Text(stringResource(R.string.end)) },
+                                placeholder = { Text(stringResource(R.string.date_placeholder)) },
                                 singleLine = true,
                             )
                         }
@@ -312,7 +315,7 @@ private fun StatementFilters(
                             value = filters.minAmount,
                             onValueChange = onMinAmountFilterChange,
                             modifier = Modifier.weight(1f),
-                            label = { Text("Valor mín.") },
+                            label = { Text(stringResource(R.string.min_amount)) },
                             prefix = { Text("R$") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
@@ -321,7 +324,7 @@ private fun StatementFilters(
                             value = filters.maxAmount,
                             onValueChange = onMaxAmountFilterChange,
                             modifier = Modifier.weight(1f),
-                            label = { Text("Valor máx.") },
+                            label = { Text(stringResource(R.string.max_amount)) },
                             prefix = { Text("R$") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
@@ -338,7 +341,7 @@ private fun StatementFilters(
                         onClick = onClearFiltersClick,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Limpar filtros")
+                        Text(stringResource(R.string.clear_filters))
                     }
                 }
             }
@@ -371,26 +374,26 @@ private fun DashboardSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text("Dashboard", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.dashboard), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "$entriesCount lançamento(s) no extrato",
+                        text = stringResource(R.string.entries_count, entriesCount),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 OutlinedButton(onClick = onExportCsvClick) {
-                    Text("Exportar CSV")
+                    Text(stringResource(R.string.export_csv))
                 }
             }
             if (categorySummaries.isEmpty()) {
                 Text(
-                    text = "Sem despesas no período filtrado.",
+                    text = stringResource(R.string.no_period_expenses),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             } else {
                 Text(
-                    text = "Despesas por categoria",
+                    text = stringResource(R.string.expenses_by_category),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 categorySummaries.take(5).forEach { categorySummary ->
@@ -398,7 +401,7 @@ private fun DashboardSection(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(categorySummary.category.label)
+                        Text(categorySummary.category.localizedLabel())
                         Text(formatMoney(categorySummary.totalInCents))
                     }
                 }
@@ -420,13 +423,13 @@ private fun PeriodDropdown(
         onExpandedChange = { expanded = it },
     ) {
         OutlinedTextField(
-            value = selectedPeriod.label,
+            value = selectedPeriod.localizedLabel(),
             onValueChange = {},
             modifier = Modifier
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                 .fillMaxWidth(),
             readOnly = true,
-            label = { Text("Período") },
+            label = { Text(stringResource(R.string.period)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
         )
         ExposedDropdownMenu(
@@ -435,7 +438,7 @@ private fun PeriodDropdown(
         ) {
             CashFlowPeriodFilter.entries.forEach { period ->
                 DropdownMenuItem(
-                    text = { Text(period.label) },
+                    text = { Text(period.localizedLabel()) },
                     onClick = {
                         onPeriodFilterChange(period)
                         expanded = false
@@ -459,13 +462,13 @@ private fun SortDropdown(
         onExpandedChange = { expanded = it },
     ) {
         OutlinedTextField(
-            value = selectedSortOption.label,
+            value = selectedSortOption.localizedLabel(),
             onValueChange = {},
             modifier = Modifier
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                 .fillMaxWidth(),
             readOnly = true,
-            label = { Text("Ordenar por") },
+            label = { Text(stringResource(R.string.sort_by)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
         )
         ExposedDropdownMenu(
@@ -474,7 +477,7 @@ private fun SortDropdown(
         ) {
             CashFlowSortOption.entries.forEach { sortOption ->
                 DropdownMenuItem(
-                    text = { Text(sortOption.label) },
+                    text = { Text(sortOption.localizedLabel()) },
                     onClick = {
                         onSortOptionChange(sortOption)
                         expanded = false
@@ -501,13 +504,13 @@ private fun CategoryFilterDropdown(
         modifier = modifier,
     ) {
         OutlinedTextField(
-            value = selectedCategory?.label ?: "Todas",
+            value = selectedCategory?.localizedLabel() ?: stringResource(R.string.all_categories),
             onValueChange = {},
             modifier = Modifier
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                 .fillMaxWidth(),
             readOnly = true,
-            label = { Text("Categoria") },
+            label = { Text(stringResource(R.string.category)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
         )
         ExposedDropdownMenu(
@@ -515,7 +518,7 @@ private fun CategoryFilterDropdown(
             onDismissRequest = { expanded = false },
         ) {
             DropdownMenuItem(
-                text = { Text("Todas") },
+                text = { Text(stringResource(R.string.all_categories)) },
                 onClick = {
                     onCategoryFilterChange(null)
                     expanded = false
@@ -523,7 +526,7 @@ private fun CategoryFilterDropdown(
             )
             categories.forEach { category ->
                 DropdownMenuItem(
-                    text = { Text(category.label) },
+                    text = { Text(category.localizedLabel()) },
                     onClick = {
                         onCategoryFilterChange(category)
                         expanded = false
@@ -549,13 +552,13 @@ private fun TypeFilterDropdown(
         modifier = modifier,
     ) {
         OutlinedTextField(
-            value = selectedType?.label() ?: "Todos",
+            value = selectedType?.localizedLabel() ?: stringResource(R.string.all_types),
             onValueChange = {},
             modifier = Modifier
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
                 .fillMaxWidth(),
             readOnly = true,
-            label = { Text("Tipo") },
+            label = { Text(stringResource(R.string.type)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
         )
         ExposedDropdownMenu(
@@ -563,7 +566,7 @@ private fun TypeFilterDropdown(
             onDismissRequest = { expanded = false },
         ) {
             DropdownMenuItem(
-                text = { Text("Todos") },
+                text = { Text(stringResource(R.string.all_types)) },
                 onClick = {
                     onTypeFilterChange(null)
                     expanded = false
@@ -571,7 +574,7 @@ private fun TypeFilterDropdown(
             )
             CashFlowType.entries.forEach { type ->
                 DropdownMenuItem(
-                    text = { Text(type.label()) },
+                    text = { Text(type.localizedLabel()) },
                     onClick = {
                         onTypeFilterChange(type)
                         expanded = false
@@ -650,16 +653,16 @@ private fun EntryCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistChip(
                     onClick = {},
-                    label = { Text(entry.type.label()) },
+                    label = { Text(entry.type.localizedLabel()) },
                 )
                 AssistChip(
                     onClick = {},
-                    label = { Text(entry.category.label) },
+                    label = { Text(entry.category.localizedLabel()) },
                 )
             }
             if (entry.receipt.isNotBlank()) {
                 Text(
-                    text = "Comprovante: ${entry.receipt}",
+                    text = stringResource(R.string.receipt_label, entry.receipt),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -669,10 +672,10 @@ private fun EntryCard(
                 horizontalArrangement = Arrangement.End,
             ) {
                 TextButton(onClick = { onEditClick(entry) }) {
-                    Text("Editar")
+                    Text(stringResource(R.string.edit))
                 }
                 TextButton(onClick = { onDeleteClick(entry.id) }) {
-                    Text("Excluir")
+                    Text(stringResource(R.string.delete))
                 }
             }
         }
@@ -686,24 +689,25 @@ private fun EmptyStatement() {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = "Nenhum lançamento encontrado.",
+            text = stringResource(R.string.no_entry_found),
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
-            text = "Cadastre uma movimentação ou ajuste os filtros do extrato.",
+            text = stringResource(R.string.empty_statement_description),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
+@Composable
 private fun StatementFilterState.summaryLabel(): String {
     val activeFilters = buildList {
-        add(period.label)
-        category?.let { add(it.label) }
-        type?.let { add(it.label()) }
-        if (searchQuery.isNotBlank()) add("Busca: $searchQuery")
-        if (minAmount.isNotBlank()) add("Mín. R$ $minAmount")
-        if (maxAmount.isNotBlank()) add("Máx. R$ $maxAmount")
+        add(period.localizedLabel())
+        category?.let { add(it.localizedLabel()) }
+        type?.let { add(it.localizedLabel()) }
+        if (searchQuery.isNotBlank()) add(stringResource(R.string.search_filter_summary, searchQuery))
+        if (minAmount.isNotBlank()) add(stringResource(R.string.min_filter_summary, minAmount))
+        if (maxAmount.isNotBlank()) add(stringResource(R.string.max_filter_summary, maxAmount))
         if (period == CashFlowPeriodFilter.Custom) {
             val start = customStartDate.ifBlank { "..." }
             val end = customEndDate.ifBlank { "..." }
@@ -714,13 +718,17 @@ private fun StatementFilterState.summaryLabel(): String {
     return activeFilters.joinToString(separator = " • ")
 }
 
-private fun shareCsv(context: android.content.Context, csvContent: String) {
+private fun shareCsv(
+    context: android.content.Context,
+    csvContent: String,
+    chooserTitle: String,
+) {
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
         type = "text/csv"
         putExtra(Intent.EXTRA_SUBJECT, "extrato-equilibra.csv")
         putExtra(Intent.EXTRA_TEXT, csvContent)
     }
-    context.startActivity(Intent.createChooser(sendIntent, "Exportar extrato CSV"))
+    context.startActivity(Intent.createChooser(sendIntent, chooserTitle))
 }
 
 @Preview
