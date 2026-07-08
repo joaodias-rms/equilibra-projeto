@@ -155,13 +155,19 @@ fun parseInputDate(value: String): LocalDate? {
 }
 
 fun formatMoney(amountInCents: Long): String {
-    val formatter = NumberFormat.getCurrencyInstance(brazilLocale)
+    val moneyLocale = if (Locale.getDefault().language == "pt") {
+        brazilLocale
+    } else {
+        Locale.US
+    }
+    val formatter = NumberFormat.getCurrencyInstance(moneyLocale)
     return formatter.format(amountInCents / 100.0)
 }
 
 fun parseMoneyToCents(value: String): Long? {
     val cleanValue = value
         .replace("R$", "")
+        .replace("$", "")
         .trim()
 
     val normalizedValue = when {

@@ -316,7 +316,7 @@ private fun StatementFilters(
                             onValueChange = onMinAmountFilterChange,
                             modifier = Modifier.weight(1f),
                             label = { Text(stringResource(R.string.min_amount)) },
-                            prefix = { Text("R$") },
+                            prefix = { Text(stringResource(R.string.currency_prefix)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                         )
@@ -325,7 +325,7 @@ private fun StatementFilters(
                             onValueChange = onMaxAmountFilterChange,
                             modifier = Modifier.weight(1f),
                             label = { Text(stringResource(R.string.max_amount)) },
-                            prefix = { Text("R$") },
+                            prefix = { Text(stringResource(R.string.currency_prefix)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                         )
@@ -706,8 +706,8 @@ private fun StatementFilterState.summaryLabel(): String {
         category?.let { add(it.localizedLabel()) }
         type?.let { add(it.localizedLabel()) }
         if (searchQuery.isNotBlank()) add(stringResource(R.string.search_filter_summary, searchQuery))
-        if (minAmount.isNotBlank()) add(stringResource(R.string.min_filter_summary, minAmount))
-        if (maxAmount.isNotBlank()) add(stringResource(R.string.max_filter_summary, maxAmount))
+        if (minAmount.isNotBlank()) add(stringResource(R.string.min_filter_summary, stringResource(R.string.currency_prefix), minAmount))
+        if (maxAmount.isNotBlank()) add(stringResource(R.string.max_filter_summary, stringResource(R.string.currency_prefix), maxAmount))
         if (period == CashFlowPeriodFilter.Custom) {
             val start = customStartDate.ifBlank { "..." }
             val end = customEndDate.ifBlank { "..." }
