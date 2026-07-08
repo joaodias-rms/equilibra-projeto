@@ -94,7 +94,7 @@ fun EntryScreen(
                 onValueChange = onAmountChange,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.amount)) },
-                prefix = { Text("R$") },
+                prefix = { Text(stringResource(R.string.currency_prefix)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
             )
