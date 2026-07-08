@@ -15,6 +15,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -27,8 +28,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
 import com.project.equilibra.R
 import com.project.equilibra.domain.CashFlowCategory
 import com.project.equilibra.domain.CashFlowEntry
@@ -36,10 +39,14 @@ import com.project.equilibra.domain.CashFlowType
 import com.project.equilibra.domain.formatDateForDisplay
 import com.project.equilibra.domain.formatMoney
 import com.project.equilibra.ui.localizedLabel
+import com.project.equilibra.ui.localizedMessage
+import com.project.equilibra.ui.localizedTitle
 import com.project.equilibra.ui.theme.EquilibraTheme
 import com.project.equilibra.viewmodel.BalanceProjectionPoint
 import com.project.equilibra.viewmodel.BudgetStatus
 import com.project.equilibra.viewmodel.FinancialGoalState
+import com.project.equilibra.viewmodel.GoalType
+import com.project.equilibra.viewmodel.PlanningBudgetFormState
 import com.project.equilibra.viewmodel.PlanningAlert
 import com.project.equilibra.viewmodel.PlanningAlertSeverity
 import com.project.equilibra.viewmodel.PlanningDashboardState
@@ -53,6 +60,10 @@ private enum class PlanningTab(val labelRes: Int) {
 @Composable
 fun PlanningScreen(
     state: PlanningDashboardState,
+    budgetForm: PlanningBudgetFormState,
+    onCreateGoalClick: () -> Unit,
+    onGeneralBudgetLimitChange: (String) -> Unit,
+    onCategoryBudgetLimitChange: (CashFlowCategory, String) -> Unit,
 ) {
     var selectedTab by remember { mutableStateOf(PlanningTab.Goals) }
 
@@ -78,14 +89,25 @@ fun PlanningScreen(
         }
 
         when (selectedTab) {
-            PlanningTab.Goals -> GoalsContent(state = state)
-            PlanningTab.Planning -> PlanningContent(state = state)
+            PlanningTab.Goals -> GoalsContent(
+                state = state,
+                onCreateGoalClick = onCreateGoalClick,
+            )
+            PlanningTab.Planning -> PlanningContent(
+                state = state,
+                budgetForm = budgetForm,
+                onGeneralBudgetLimitChange = onGeneralBudgetLimitChange,
+                onCategoryBudgetLimitChange = onCategoryBudgetLimitChange,
+            )
         }
     }
 }
 
 @Composable
-private fun GoalsContent(state: PlanningDashboardState) {
+private fun GoalsContent(
+    state: PlanningDashboardState,
+    onCreateGoalClick: () -> Unit,
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 4.dp),
@@ -98,16 +120,23 @@ private fun GoalsContent(state: PlanningDashboardState) {
                 secondary = stringResource(R.string.expected_balance_label, formatMoney(state.expectedBalanceInCents)),
             )
         }
-        state.mainGoal?.let { goal ->
+        if (state.goals.isEmpty()) {
             item {
-                GoalCard(title = stringResource(R.string.main_goal), goal = goal)
+                EmptyGoalsCard(onCreateGoalClick = onCreateGoalClick)
             }
-        }
-        item {
-            SectionCard(title = stringResource(R.string.goals_list)) {
-                if (state.goals.isEmpty()) {
-                    MutedText(stringResource(R.string.no_goals))
-                } else {
+            state.suggestedGoal?.let { goal ->
+                item {
+                    GoalCard(title = stringResource(R.string.suggested_goal), goal = goal)
+                }
+            }
+        } else {
+            state.mainGoal?.let { goal ->
+                item {
+                    GoalCard(title = stringResource(R.string.main_goal), goal = goal)
+                }
+            }
+            item {
+                SectionCard(title = stringResource(R.string.goals_list)) {
                     state.goals.forEach { goal ->
                         GoalProgressLine(goal = goal)
                     }
@@ -124,7 +153,7 @@ private fun GoalsContent(state: PlanningDashboardState) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedButton(onClick = {}) {
+                OutlinedButton(onClick = onCreateGoalClick) {
                     Text(stringResource(R.string.new_goal))
                 }
             }
@@ -133,7 +162,12 @@ private fun GoalsContent(state: PlanningDashboardState) {
 }
 
 @Composable
-private fun PlanningContent(state: PlanningDashboardState) {
+private fun PlanningContent(
+    state: PlanningDashboardState,
+    budgetForm: PlanningBudgetFormState,
+    onGeneralBudgetLimitChange: (String) -> Unit,
+    onCategoryBudgetLimitChange: (CashFlowCategory, String) -> Unit,
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 4.dp),
@@ -147,12 +181,28 @@ private fun PlanningContent(state: PlanningDashboardState) {
             )
         }
         item {
-            BudgetCard(title = stringResource(R.string.general_budget), budget = state.generalBudget)
+            BudgetCard(
+                title = stringResource(R.string.general_budget),
+                budget = state.generalBudget,
+                limitValue = budgetForm.generalLimit.ifBlank { state.generalBudget.limitInCents.toMoneyInput() },
+                onLimitChange = onGeneralBudgetLimitChange,
+            )
         }
         item {
             SectionCard(title = stringResource(R.string.budget_by_category)) {
                 state.categoryBudgets.forEach { budget ->
-                    BudgetProgressLine(budget = budget)
+                    BudgetProgressLine(
+                        budget = budget,
+                        limitValue = budget.category
+                            ?.let { category -> budgetForm.categoryLimits[category.id] }
+                            .orEmpty()
+                            .ifBlank { budget.limitInCents.toMoneyInput() },
+                        onLimitChange = { value ->
+                            budget.category?.let { category ->
+                                onCategoryBudgetLimitChange(category, value)
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -193,6 +243,36 @@ private fun PlanningContent(state: PlanningDashboardState) {
                 state.projection.forEach { point ->
                     ProjectionLine(point = point)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyGoalsCard(
+    onCreateGoalClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.empty_goals_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Text(
+                text = stringResource(R.string.empty_goals_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+            )
+            OutlinedButton(onClick = onCreateGoalClick) {
+                Text(stringResource(R.string.new_goal))
             }
         }
     }
@@ -245,8 +325,9 @@ private fun GoalCard(
 ) {
     SectionCard(title = title) {
         GoalProgressLine(goal = goal)
-        if (goal.description.isNotBlank()) {
-            MutedText(goal.description)
+        val description = goal.localizedDescription()
+        if (description.isNotBlank()) {
+            MutedText(description)
         }
     }
 }
@@ -258,7 +339,7 @@ private fun GoalProgressLine(goal: FinancialGoalState) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(goal.title, style = MaterialTheme.typography.bodyLarge)
+            Text(goal.localizedTitle(), style = MaterialTheme.typography.bodyLarge)
             Text("${(goal.progress * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
         }
         LinearProgressIndicator(
@@ -270,18 +351,45 @@ private fun GoalProgressLine(goal: FinancialGoalState) {
 }
 
 @Composable
+private fun FinancialGoalState.localizedTitle(): String =
+    when {
+        type == GoalType.EmergencyReserve -> stringResource(R.string.emergency_reserve)
+        type == GoalType.Trip && title == "Viagem" -> stringResource(R.string.goal_trip_default_title)
+        else -> title
+    }
+
+@Composable
+private fun FinancialGoalState.localizedDescription(): String =
+    when {
+        type == GoalType.EmergencyReserve -> stringResource(R.string.emergency_reserve_description)
+        type == GoalType.Trip && description == "Guardar R$ 5.000 para uma viagem." ->
+            stringResource(R.string.goal_trip_default_description, formatMoney(targetInCents))
+        else -> description
+    }
+
+@Composable
 private fun BudgetCard(
     title: String,
     budget: BudgetStatus,
+    limitValue: String,
+    onLimitChange: (String) -> Unit,
 ) {
     SectionCard(title = title) {
-        BudgetProgressLine(budget = budget)
+        BudgetProgressLine(
+            budget = budget,
+            limitValue = limitValue,
+            onLimitChange = onLimitChange,
+        )
     }
 }
 
 @Composable
-private fun BudgetProgressLine(budget: BudgetStatus) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun BudgetProgressLine(
+    budget: BudgetStatus,
+    limitValue: String,
+    onLimitChange: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -294,6 +402,15 @@ private fun BudgetProgressLine(budget: BudgetStatus) {
             modifier = Modifier.fillMaxWidth(),
         )
         MutedText(stringResource(R.string.progress_of, formatMoney(budget.spentInCents), formatMoney(budget.limitInCents)))
+        OutlinedTextField(
+            value = limitValue,
+            onValueChange = onLimitChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.monthly_budget_limit)) },
+            prefix = { Text(stringResource(R.string.currency_prefix)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        )
     }
 }
 
@@ -312,8 +429,8 @@ private fun AlertLine(alert: PlanningAlert) {
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(alert.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = color)
-        MutedText(alert.message)
+        Text(alert.localizedTitle(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = color)
+        MutedText(alert.localizedMessage())
     }
 }
 
@@ -336,6 +453,12 @@ private fun MutedText(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
+
+private fun Long.toMoneyInput(): String =
+    formatMoney(this)
+        .replace("R$", "")
+        .replace("$", "")
+        .trim()
 
 @Preview
 @Composable
@@ -374,6 +497,10 @@ private fun PlanningScreenPreview() {
                         BalanceProjectionPoint("ago.", 244_150),
                     ),
                 ),
+                budgetForm = PlanningBudgetFormState(),
+                onCreateGoalClick = {},
+                onGeneralBudgetLimitChange = {},
+                onCategoryBudgetLimitChange = { _, _ -> },
             )
         }
     }

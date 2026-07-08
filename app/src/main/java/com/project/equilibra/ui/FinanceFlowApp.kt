@@ -31,6 +31,7 @@ import com.project.equilibra.auth.data.FirebaseAuthRepository
 import com.project.equilibra.data.local.CashFlowDatabase
 import com.project.equilibra.data.local.CashFlowRoomRepository
 import com.project.equilibra.ui.screens.EntryScreen
+import com.project.equilibra.ui.screens.GoalCreationScreen
 import com.project.equilibra.ui.screens.HomeScreen
 import com.project.equilibra.ui.screens.LoginScreen
 import com.project.equilibra.ui.screens.PlanningScreen
@@ -43,6 +44,7 @@ private enum class AppScreen {
     Entry,
     Statement,
     Planning,
+    GoalCreation,
 }
 
 private data class BottomDestination(
@@ -114,6 +116,7 @@ fun FinanceFlowApp() {
                             currentScreen = AppScreen.Statement
                         }
                         AppScreen.Planning -> currentScreen = AppScreen.Planning
+                        AppScreen.GoalCreation -> currentScreen = AppScreen.Planning
                     }
                 },
             )
@@ -183,6 +186,36 @@ fun FinanceFlowApp() {
 
                 AppScreen.Planning -> PlanningScreen(
                     state = uiState.planning,
+                    budgetForm = uiState.planningBudgetForm,
+                    onCreateGoalClick = {
+                        viewModel.resetGoalForm()
+                        currentScreen = AppScreen.GoalCreation
+                    },
+                    onGeneralBudgetLimitChange = viewModel::onGeneralBudgetLimitChange,
+                    onCategoryBudgetLimitChange = viewModel::onCategoryBudgetLimitChange,
+                )
+
+                AppScreen.GoalCreation -> GoalCreationScreen(
+                    state = uiState.goalForm,
+                    onTypeChange = viewModel::onGoalTypeChange,
+                    onNameChange = viewModel::onGoalNameChange,
+                    onTargetAmountChange = viewModel::onGoalTargetAmountChange,
+                    onSavedAmountChange = viewModel::onGoalSavedAmountChange,
+                    onDeadlineChange = viewModel::onGoalDeadlineChange,
+                    onNoDeadlineChange = viewModel::onGoalNoDeadlineChange,
+                    onReminderChange = viewModel::onGoalReminderChange,
+                    onPriorityChange = viewModel::onGoalPriorityChange,
+                    onObservationChange = viewModel::onGoalObservationChange,
+                    onIconColorChange = viewModel::onGoalIconColorChange,
+                    onCreateClick = {
+                        if (viewModel.createGoal()) {
+                            currentScreen = AppScreen.Planning
+                        }
+                    },
+                    onBackClick = {
+                        viewModel.resetGoalForm()
+                        currentScreen = AppScreen.Planning
+                    },
                 )
             }
         }
@@ -220,7 +253,8 @@ private fun EquilibraBottomNavigation(
     NavigationBar {
         destinations.forEach { destination ->
             NavigationBarItem(
-                selected = currentScreen == destination.screen,
+                selected = currentScreen == destination.screen ||
+                    (currentScreen == AppScreen.GoalCreation && destination.screen == AppScreen.Planning),
                 onClick = { onDestinationSelected(destination.screen) },
                 icon = {
                     Icon(

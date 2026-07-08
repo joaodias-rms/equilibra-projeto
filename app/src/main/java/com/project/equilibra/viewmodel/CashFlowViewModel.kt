@@ -32,6 +32,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 private const val BUDGET_NEAR_LIMIT_THRESHOLD = 0.8f
 
@@ -68,6 +72,9 @@ data class StatementFilterState(
 
 data class CashFlowUiState(
     val form: EntryFormState = EntryFormState(),
+    val goalForm: GoalFormState = GoalFormState(),
+    val planningBudgetForm: PlanningBudgetFormState = PlanningBudgetFormState(),
+    val createdGoals: List<FinancialGoalState> = emptyList(),
     val filters: StatementFilterState = StatementFilterState(),
     val entries: List<CashFlowEntry> = emptyList(),
     val categories: List<CashFlowCategory> = CashFlowCategory.defaultCategories,
@@ -78,6 +85,11 @@ data class CashFlowUiState(
     val home: HomeDashboardState = HomeDashboardState(),
     val planning: PlanningDashboardState = PlanningDashboardState(),
     val isLoading: Boolean = false,
+)
+
+data class PlanningBudgetFormState(
+    val generalLimit: String = "",
+    val categoryLimits: Map<Long, String> = emptyMap(),
 )
 
 data class HomeDashboardState(
@@ -92,6 +104,7 @@ data class HomeDashboardState(
 data class PlanningDashboardState(
     val goals: List<FinancialGoalState> = emptyList(),
     val mainGoal: FinancialGoalState? = null,
+    val suggestedGoal: FinancialGoalState? = null,
     val emergencyReserve: FinancialGoalState = FinancialGoalState(
         title = "Reserva de emergência",
         targetInCents = 0,
@@ -114,6 +127,11 @@ data class FinancialGoalState(
     val targetInCents: Long,
     val currentInCents: Long,
     val description: String = "",
+    val type: GoalType = GoalType.Other,
+    val deadline: String = "",
+    val reminder: String = "",
+    val priority: GoalPriority = GoalPriority.Medium,
+    val iconColor: String = "",
 ) {
     val progress: Float = if (targetInCents <= 0L) {
         0f
@@ -121,6 +139,35 @@ data class FinancialGoalState(
         (currentInCents.toFloat() / targetInCents).coerceIn(0f, 1f)
     }
 }
+
+enum class GoalType {
+    Trip,
+    EmergencyReserve,
+    Purchase,
+    Other,
+}
+
+enum class GoalPriority {
+    Low,
+    Medium,
+    High,
+}
+
+data class GoalFormState(
+    val type: GoalType = GoalType.Trip,
+    val name: String = "",
+    val targetAmount: String = "",
+    val savedAmount: String = "",
+    val deadline: String = "",
+    val noDeadline: Boolean = false,
+    val reminder: String = "",
+    val priority: GoalPriority = GoalPriority.Medium,
+    val observation: String = "",
+    val iconColor: String = "",
+    val suggestedMonthlyInCents: Long? = null,
+    val remainingInCents: Long = 0,
+    val errorMessage: String? = null,
+)
 
 data class BudgetStatus(
     val title: String,
@@ -244,6 +291,123 @@ class CashFlowViewModel(
         }
     }
 
+    fun onGoalTypeChange(type: GoalType) {
+        updateGoalForm { it.copy(type = type, errorMessage = null) }
+    }
+
+    fun onGoalNameChange(value: String) {
+        updateGoalForm { it.copy(name = value, errorMessage = null) }
+    }
+
+    fun onGoalTargetAmountChange(value: String) {
+        updateGoalForm { it.copy(targetAmount = value, errorMessage = null) }
+    }
+
+    fun onGoalSavedAmountChange(value: String) {
+        updateGoalForm { it.copy(savedAmount = value, errorMessage = null) }
+    }
+
+    fun onGoalDeadlineChange(value: String) {
+        updateGoalForm { it.copy(deadline = value, errorMessage = null) }
+    }
+
+    fun onGoalNoDeadlineChange(noDeadline: Boolean) {
+        updateGoalForm {
+            it.copy(
+                noDeadline = noDeadline,
+                deadline = if (noDeadline) "" else it.deadline,
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun onGoalReminderChange(value: String) {
+        updateGoalForm { it.copy(reminder = value, errorMessage = null) }
+    }
+
+    fun onGoalPriorityChange(priority: GoalPriority) {
+        updateGoalForm { it.copy(priority = priority, errorMessage = null) }
+    }
+
+    fun onGoalObservationChange(value: String) {
+        updateGoalForm { it.copy(observation = value, errorMessage = null) }
+    }
+
+    fun onGoalIconColorChange(value: String) {
+        updateGoalForm { it.copy(iconColor = value, errorMessage = null) }
+    }
+
+    fun resetGoalForm() {
+        _uiState.update { it.copy(goalForm = GoalFormState()) }
+    }
+
+    fun onGeneralBudgetLimitChange(value: String) {
+        _uiState.update { state ->
+            state.copy(
+                planningBudgetForm = state.planningBudgetForm.copy(generalLimit = value),
+            ).withEntries(state.entries)
+        }
+    }
+
+    fun onCategoryBudgetLimitChange(category: CashFlowCategory, value: String) {
+        _uiState.update { state ->
+            state.copy(
+                planningBudgetForm = state.planningBudgetForm.copy(
+                    categoryLimits = state.planningBudgetForm.categoryLimits + (category.id to value),
+                ),
+            ).withEntries(state.entries)
+        }
+    }
+
+    fun createGoal(): Boolean {
+        val form = _uiState.value.goalForm
+        val targetAmount = parseMoneyToCents(form.targetAmount)
+        if (targetAmount == null) {
+            updateGoalForm { it.copy(errorMessage = "Informe o valor desejado da meta.") }
+            return false
+        }
+        val savedAmount = form.savedAmount.takeIf { it.isNotBlank() }?.let(::parseMoneyToCents) ?: 0L
+        val goalName = form.name.trim()
+        if (goalName.isBlank()) {
+            updateGoalForm { it.copy(errorMessage = "Informe o nome da meta.") }
+            return false
+        }
+        if (!form.noDeadline && form.deadline.isBlank()) {
+            updateGoalForm { it.copy(errorMessage = "Informe um prazo ou marque sem prazo.") }
+            return false
+        }
+        if (!form.noDeadline && parseGoalDeadline(form.deadline) == null) {
+            updateGoalForm { it.copy(errorMessage = "Informe o prazo no formato mês e ano.") }
+            return false
+        }
+
+        val goal = FinancialGoalState(
+            title = goalName,
+            targetInCents = targetAmount,
+            currentInCents = savedAmount.coerceAtMost(targetAmount),
+            description = form.observation.trim(),
+            type = form.type,
+            deadline = if (form.noDeadline) "" else form.deadline.trim(),
+            reminder = form.reminder.trim(),
+            priority = form.priority,
+            iconColor = form.iconColor.trim(),
+        )
+
+        _uiState.update { state ->
+            val goals = state.createdGoals + goal
+            state.copy(
+                createdGoals = goals,
+                goalForm = GoalFormState(),
+                planning = buildPlanningDashboard(
+                    entries = state.entries,
+                    createdGoals = goals,
+                    budgetForm = state.planningBudgetForm,
+                ),
+            )
+        }
+        return true
+    }
+
     fun onRecurringChange(isRecurring: Boolean) {
         _uiState.update { state ->
             state.copy(
@@ -326,7 +490,10 @@ class CashFlowViewModel(
             it.copy(
                 form = EntryFormState(
                     editingEntryId = entry.id,
-                    amount = formatMoney(entry.amountInCents).replace("R$", "").trim(),
+                    amount = formatMoney(entry.amountInCents)
+                        .replace("R$", "")
+                        .replace("$", "")
+                        .trim(),
                     description = entry.description,
                     date = formatDateForDisplay(entry.date),
                     type = entry.type,
@@ -472,8 +639,57 @@ class CashFlowViewModel(
         }
     }
 
+    private fun updateGoalForm(transform: (GoalFormState) -> GoalFormState) {
+        _uiState.update { state ->
+            state.copy(goalForm = transform(state.goalForm).withCalculatedPlanning())
+        }
+    }
+
+    private fun GoalFormState.withCalculatedPlanning(): GoalFormState {
+        val targetAmount = parseMoneyToCents(targetAmount) ?: 0L
+        val savedAmount = savedAmount.takeIf { it.isNotBlank() }?.let(::parseMoneyToCents) ?: 0L
+        val remaining = (targetAmount - savedAmount).coerceAtLeast(0)
+        val suggestedMonthly = if (noDeadline || remaining == 0L) {
+            null
+        } else {
+            parseGoalDeadline(deadline)?.let { deadlineMonth ->
+                val currentMonth = YearMonth.now()
+                val monthsUntilDeadline = ChronoUnit.MONTHS
+                    .between(currentMonth, deadlineMonth)
+                    .toInt() + 1
+                val installmentCount = monthsUntilDeadline.coerceAtLeast(1)
+                kotlin.math.ceil(remaining / installmentCount.toDouble()).toLong()
+            }
+        }
+
+        return copy(
+            remainingInCents = remaining,
+            suggestedMonthlyInCents = suggestedMonthly,
+        )
+    }
+
+    private fun parseGoalDeadline(value: String): YearMonth? {
+        val normalizedValue = value
+            .lowercase(Locale.getDefault())
+            .replace("de", " ")
+            .replace("/", " ")
+            .replace("-", " ")
+            .trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+        if (normalizedValue.size < 2) return null
+
+        val month = monthNumberByName[normalizedValue.first()] ?: return null
+        val year = normalizedValue
+            .drop(1)
+            .firstNotNullOfOrNull { it.toIntOrNull() }
+            ?: return null
+
+        return runCatching { YearMonth.of(year, month) }.getOrNull()
+    }
+
     private fun CashFlowUiState.withEntries(newEntries: List<CashFlowEntry>): CashFlowUiState =
-        buildPlanningDashboard(newEntries).let { planningState ->
+        buildPlanningDashboard(newEntries, createdGoals, planningBudgetForm).let { planningState ->
             copy(
                 entries = newEntries,
                 summary = calculateSummary(newEntries),
@@ -509,7 +725,11 @@ class CashFlowViewModel(
         )
     }
 
-    private fun buildPlanningDashboard(entries: List<CashFlowEntry>): PlanningDashboardState {
+    private fun buildPlanningDashboard(
+        entries: List<CashFlowEntry>,
+        createdGoals: List<FinancialGoalState>,
+        budgetForm: PlanningBudgetFormState,
+    ): PlanningDashboardState {
         val today = LocalDate.now()
         val firstDayOfMonth = today.withDayOfMonth(1)
         val currentMonthEntries = entries.filter { entry ->
@@ -520,10 +740,11 @@ class CashFlowViewModel(
             .filter { !it.date.isBefore(today) }
             .sortedWith(compareBy<CashFlowEntry> { it.date }.thenByDescending { it.id })
         val expectedBalance = calculateSummary(entries).balanceInCents
-        val categoryBudgets = buildCategoryBudgets(currentMonthEntries)
+        val categoryBudgets = buildCategoryBudgets(currentMonthEntries, budgetForm)
         val generalBudget = BudgetStatus(
             title = "Orçamento geral",
-            limitInCents = categoryBudgets.sumOf { it.limitInCents },
+            limitInCents = budgetForm.generalLimit.toLimitOrNull()
+                ?: categoryBudgets.sumOf { it.limitInCents },
             spentInCents = categoryBudgets.sumOf { it.spentInCents },
         )
         val alerts = buildPlanningAlerts(categoryBudgets, generalBudget)
@@ -533,17 +754,20 @@ class CashFlowViewModel(
             targetInCents = reserveTarget,
             currentInCents = currentBalance.coerceAtLeast(0),
             description = "Objetivo sugerido: seis meses de despesas médias.",
+            type = GoalType.EmergencyReserve,
         )
         val mainGoal = FinancialGoalState(
             title = "Viagem",
             targetInCents = 500_000,
             currentInCents = currentBalance.coerceAtMost(500_000).coerceAtLeast(0),
             description = "Guardar R$ 5.000 para uma viagem.",
+            type = GoalType.Trip,
         )
 
         return PlanningDashboardState(
-            goals = listOf(mainGoal),
-            mainGoal = mainGoal,
+            goals = createdGoals,
+            mainGoal = createdGoals.firstOrNull(),
+            suggestedGoal = mainGoal,
             emergencyReserve = emergencyReserve,
             expectedBalanceInCents = expectedBalance,
             generalBudget = generalBudget,
@@ -554,7 +778,10 @@ class CashFlowViewModel(
         )
     }
 
-    private fun buildCategoryBudgets(entries: List<CashFlowEntry>): List<BudgetStatus> {
+    private fun buildCategoryBudgets(
+        entries: List<CashFlowEntry>,
+        budgetForm: PlanningBudgetFormState,
+    ): List<BudgetStatus> {
         val expensesByCategory = entries
             .filter { it.type == CashFlowType.Expense }
             .groupBy { it.category.id }
@@ -563,12 +790,17 @@ class CashFlowViewModel(
         return defaultCategoryBudgetLimits.map { (category, limit) ->
             BudgetStatus(
                 title = category.label,
-                limitInCents = limit,
+                limitInCents = budgetForm.categoryLimits[category.id].toLimitOrNull() ?: limit,
                 spentInCents = expensesByCategory[category.id] ?: 0,
                 category = category,
             )
         }
     }
+
+    private fun String?.toLimitOrNull(): Long? =
+        this
+            ?.takeIf { it.isNotBlank() }
+            ?.let(::parseMoneyToCents)
 
     private fun buildPlanningAlerts(
         categoryBudgets: List<BudgetStatus>,
@@ -630,7 +862,7 @@ class CashFlowViewModel(
             projectedBalance += calculateSummary(monthEntries).balanceInCents
 
             BalanceProjectionPoint(
-                label = projectionDate.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.forLanguageTag("pt-BR")),
+                label = projectionDate.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
                 balanceInCents = projectedBalance,
             )
         }
@@ -705,6 +937,52 @@ class CashFlowViewModel(
             CashFlowCategory.Health to 30_000L,
             CashFlowCategory.Education to 30_000L,
             CashFlowCategory.Other to 20_000L,
+        )
+
+        val monthNumberByName = mapOf(
+            "janeiro" to 1,
+            "jan" to 1,
+            "january" to 1,
+            "fevereiro" to 2,
+            "fev" to 2,
+            "february" to 2,
+            "feb" to 2,
+            "março" to 3,
+            "marco" to 3,
+            "mar" to 3,
+            "march" to 3,
+            "abril" to 4,
+            "abr" to 4,
+            "april" to 4,
+            "apr" to 4,
+            "maio" to 5,
+            "mai" to 5,
+            "may" to 5,
+            "junho" to 6,
+            "jun" to 6,
+            "june" to 6,
+            "julho" to 7,
+            "jul" to 7,
+            "july" to 7,
+            "agosto" to 8,
+            "ago" to 8,
+            "august" to 8,
+            "aug" to 8,
+            "setembro" to 9,
+            "set" to 9,
+            "september" to 9,
+            "sep" to 9,
+            "outubro" to 10,
+            "out" to 10,
+            "october" to 10,
+            "oct" to 10,
+            "novembro" to 11,
+            "nov" to 11,
+            "november" to 11,
+            "dezembro" to 12,
+            "dez" to 12,
+            "december" to 12,
+            "dec" to 12,
         )
     }
 }
