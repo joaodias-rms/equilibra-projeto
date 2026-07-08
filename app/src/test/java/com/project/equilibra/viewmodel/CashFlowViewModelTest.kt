@@ -20,6 +20,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CashFlowViewModelTest {
@@ -182,6 +186,82 @@ class CashFlowViewModelTest {
         assertEquals("Alimentação perto do limite", planningAlert.title)
         assertEquals(PlanningAlertSeverity.Warning, planningAlert.severity)
         assertEquals(planningAlert, viewModel.uiState.value.home.budgetAlerts.first())
+    }
+
+    @Test
+    fun planningBudgetLimitsCanBeEdited() = runTest(testDispatcher) {
+        repository.seed(
+            entry(
+                id = 1,
+                amountInCents = 70_000,
+                description = "Mercado do mês",
+                date = LocalDate.now(),
+                category = CashFlowCategory.Food,
+            ),
+        )
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onCategoryBudgetLimitChange(CashFlowCategory.Food, "1.000,00")
+        val foodBudget = viewModel.uiState.value.planning.categoryBudgets
+            .first { it.category == CashFlowCategory.Food }
+        assertEquals(100_000L, foodBudget.limitInCents)
+        assertEquals(false, foodBudget.isNearLimit)
+
+        viewModel.onGeneralBudgetLimitChange("50,00")
+        val generalBudget = viewModel.uiState.value.planning.generalBudget
+        assertEquals(5_000L, generalBudget.limitInCents)
+        assertEquals(true, generalBudget.isOverLimit)
+    }
+
+    @Test
+    fun futureProjectionUsesCurrentLocaleForMonthLabels() = runTest(testDispatcher) {
+        val previousLocale = Locale.getDefault()
+        Locale.setDefault(Locale.US)
+        try {
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            val expectedMonthLabel = LocalDate.now().month.getDisplayName(TextStyle.SHORT, Locale.US)
+            assertEquals(expectedMonthLabel, viewModel.uiState.value.planning.projection.first().label)
+        } finally {
+            Locale.setDefault(previousLocale)
+        }
+    }
+
+    @Test
+    fun planningStartsWithoutCreatedGoalsAndKeepsSuggestedGoal() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(emptyList<FinancialGoalState>(), viewModel.uiState.value.planning.goals)
+        assertEquals("Viagem", viewModel.uiState.value.planning.suggestedGoal?.title)
+    }
+
+    @Test
+    fun goalFormCalculatesSuggestedMonthlyAmountAndCreatesGoal() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        val deadline = YearMonth.now().plusMonths(3)
+        val deadlineText = "${deadline.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${deadline.year}"
+
+        viewModel.onGoalNameChange("Viagem para Gramado")
+        viewModel.onGoalTargetAmountChange("5.000,00")
+        viewModel.onGoalSavedAmountChange("500,00")
+        viewModel.onGoalDeadlineChange(deadlineText)
+
+        val expectedInstallments = ChronoUnit.MONTHS.between(YearMonth.now(), deadline).toInt() + 1
+        assertEquals(450_000L, viewModel.uiState.value.goalForm.remainingInCents)
+        assertEquals(
+            kotlin.math.ceil(450_000 / expectedInstallments.toDouble()).toLong(),
+            viewModel.uiState.value.goalForm.suggestedMonthlyInCents,
+        )
+
+        assertEquals(true, viewModel.createGoal())
+        val createdGoal = viewModel.uiState.value.planning.goals.first()
+        assertEquals("Viagem para Gramado", createdGoal.title)
+        assertEquals(500_000L, createdGoal.targetInCents)
+        assertEquals(50_000L, createdGoal.currentInCents)
     }
 
     private fun createViewModel(): CashFlowViewModel =
