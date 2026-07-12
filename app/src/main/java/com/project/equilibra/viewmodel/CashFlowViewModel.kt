@@ -10,12 +10,11 @@ import com.project.equilibra.domain.CashFlowFilters
 import com.project.equilibra.domain.CashFlowInputResult
 import com.project.equilibra.domain.CashFlowPeriodFilter
 import com.project.equilibra.domain.CashFlowSortOption
-import com.project.equilibra.domain.CashFlowSummary
 import com.project.equilibra.domain.CashFlowType
-import com.project.equilibra.domain.CategorySummary
 import com.project.equilibra.domain.applyCashFlowFilters
 import com.project.equilibra.domain.calculateExpenseByCategory
 import com.project.equilibra.domain.calculateSummary
+import com.project.equilibra.domain.dashboard.buildHomeDashboard
 import com.project.equilibra.domain.exportEntriesToCsv
 import com.project.equilibra.domain.formatDateForDisplay
 import com.project.equilibra.domain.formatMoney
@@ -36,171 +35,6 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
-
-private const val BUDGET_NEAR_LIMIT_THRESHOLD = 0.8f
-
-data class EntryFormState(
-    val editingEntryId: Long? = null,
-    val amount: String = "",
-    val description: String = "",
-    val date: String = formatDateForDisplay(LocalDate.now()),
-    val type: CashFlowType = CashFlowType.Income,
-    val category: CashFlowCategory = CashFlowCategory.Food,
-    val newCategoryName: String = "",
-    val receipt: String = "",
-    val isRecurring: Boolean = false,
-    val hasRecurrenceEndDate: Boolean = false,
-    val recurrenceEndDate: String = "",
-    val errorMessage: String? = null,
-    val successMessage: String? = null,
-) {
-    val isEditing: Boolean = editingEntryId != null
-}
-
-data class StatementFilterState(
-    val period: CashFlowPeriodFilter = CashFlowPeriodFilter.Month,
-    val customStartDate: String = "",
-    val customEndDate: String = "",
-    val category: CashFlowCategory? = null,
-    val type: CashFlowType? = null,
-    val minAmount: String = "",
-    val maxAmount: String = "",
-    val searchQuery: String = "",
-    val sortOption: CashFlowSortOption = CashFlowSortOption.DateNewest,
-    val errorMessage: String? = null,
-)
-
-data class CashFlowUiState(
-    val form: EntryFormState = EntryFormState(),
-    val goalForm: GoalFormState = GoalFormState(),
-    val planningBudgetForm: PlanningBudgetFormState = PlanningBudgetFormState(),
-    val createdGoals: List<FinancialGoalState> = emptyList(),
-    val filters: StatementFilterState = StatementFilterState(),
-    val entries: List<CashFlowEntry> = emptyList(),
-    val categories: List<CashFlowCategory> = CashFlowCategory.defaultCategories,
-    val filteredEntries: List<CashFlowEntry> = emptyList(),
-    val summary: CashFlowSummary = CashFlowSummary(0, 0),
-    val filteredSummary: CashFlowSummary = CashFlowSummary(0, 0),
-    val categorySummaries: List<CategorySummary> = emptyList(),
-    val home: HomeDashboardState = HomeDashboardState(),
-    val planning: PlanningDashboardState = PlanningDashboardState(),
-    val isLoading: Boolean = false,
-)
-
-data class PlanningBudgetFormState(
-    val generalLimit: String = "",
-    val categoryLimits: Map<Long, String> = emptyMap(),
-)
-
-data class HomeDashboardState(
-    val availableSummary: CashFlowSummary = CashFlowSummary(0, 0),
-    val monthlySummary: CashFlowSummary = CashFlowSummary(0, 0),
-    val upcomingPayments: List<CashFlowEntry> = emptyList(),
-    val topExpenses: List<CategorySummary> = emptyList(),
-    val latestEntries: List<CashFlowEntry> = emptyList(),
-    val budgetAlerts: List<PlanningAlert> = emptyList(),
-)
-
-data class PlanningDashboardState(
-    val goals: List<FinancialGoalState> = emptyList(),
-    val mainGoal: FinancialGoalState? = null,
-    val suggestedGoal: FinancialGoalState? = null,
-    val emergencyReserve: FinancialGoalState = FinancialGoalState(
-        title = "Reserva de emergência",
-        targetInCents = 0,
-        currentInCents = 0,
-    ),
-    val expectedBalanceInCents: Long = 0,
-    val generalBudget: BudgetStatus = BudgetStatus(
-        title = "Orçamento geral",
-        limitInCents = 0,
-        spentInCents = 0,
-    ),
-    val categoryBudgets: List<BudgetStatus> = emptyList(),
-    val alerts: List<PlanningAlert> = emptyList(),
-    val upcomingEntries: List<CashFlowEntry> = emptyList(),
-    val projection: List<BalanceProjectionPoint> = emptyList(),
-)
-
-data class FinancialGoalState(
-    val title: String,
-    val targetInCents: Long,
-    val currentInCents: Long,
-    val description: String = "",
-    val type: GoalType = GoalType.Other,
-    val deadline: String = "",
-    val reminder: String = "",
-    val priority: GoalPriority = GoalPriority.Medium,
-    val iconColor: String = "",
-) {
-    val progress: Float = if (targetInCents <= 0L) {
-        0f
-    } else {
-        (currentInCents.toFloat() / targetInCents).coerceIn(0f, 1f)
-    }
-}
-
-enum class GoalType {
-    Trip,
-    EmergencyReserve,
-    Purchase,
-    Other,
-}
-
-enum class GoalPriority {
-    Low,
-    Medium,
-    High,
-}
-
-data class GoalFormState(
-    val type: GoalType = GoalType.Trip,
-    val name: String = "",
-    val targetAmount: String = "",
-    val savedAmount: String = "",
-    val deadline: String = "",
-    val noDeadline: Boolean = false,
-    val reminder: String = "",
-    val priority: GoalPriority = GoalPriority.Medium,
-    val observation: String = "",
-    val iconColor: String = "",
-    val suggestedMonthlyInCents: Long? = null,
-    val remainingInCents: Long = 0,
-    val errorMessage: String? = null,
-)
-
-data class BudgetStatus(
-    val title: String,
-    val limitInCents: Long,
-    val spentInCents: Long,
-    val category: CashFlowCategory? = null,
-) {
-    val usage: Float = if (limitInCents <= 0L) {
-        0f
-    } else {
-        (spentInCents.toFloat() / limitInCents).coerceAtLeast(0f)
-    }
-
-    val isNearLimit: Boolean = usage >= BUDGET_NEAR_LIMIT_THRESHOLD && usage < 1f
-    val isOverLimit: Boolean = usage >= 1f
-}
-
-data class PlanningAlert(
-    val title: String,
-    val message: String,
-    val severity: PlanningAlertSeverity,
-)
-
-enum class PlanningAlertSeverity {
-    Info,
-    Warning,
-    Critical,
-}
-
-data class BalanceProjectionPoint(
-    val label: String,
-    val balanceInCents: Long,
-)
 
 class CashFlowViewModel(
     private val repository: CashFlowRepository,
@@ -698,32 +532,7 @@ class CashFlowViewModel(
             ).recalculateFilteredEntries()
         }
 
-    private fun buildHomeDashboard(
-        entries: List<CashFlowEntry>,
-        planningState: PlanningDashboardState,
-    ): HomeDashboardState {
-        val today = LocalDate.now()
-        val firstDayOfMonth = today.withDayOfMonth(1)
-        val monthEntries = entries.filter { entry ->
-            !entry.date.isBefore(firstDayOfMonth) && !entry.date.isAfter(today)
-        }
-        val upcomingPayments = entries
-            .filter { it.type == CashFlowType.Expense && !it.date.isBefore(today) }
-            .sortedWith(compareBy<CashFlowEntry> { it.date }.thenByDescending { it.id })
-            .take(HOME_LIST_LIMIT)
-        val latestEntries = entries
-            .sortedWith(compareByDescending<CashFlowEntry> { it.date }.thenByDescending { it.id })
-            .take(HOME_LIST_LIMIT)
 
-        return HomeDashboardState(
-            availableSummary = calculateSummary(entries),
-            monthlySummary = calculateSummary(monthEntries),
-            upcomingPayments = upcomingPayments,
-            topExpenses = calculateExpenseByCategory(monthEntries).take(HOME_LIST_LIMIT),
-            latestEntries = latestEntries,
-            budgetAlerts = planningState.alerts.take(HOME_LIST_LIMIT),
-        )
-    }
 
     private fun buildPlanningDashboard(
         entries: List<CashFlowEntry>,
@@ -926,7 +735,7 @@ class CashFlowViewModel(
     }
 
     private companion object {
-        const val HOME_LIST_LIMIT = 3
+
         const val PLANNING_LIST_LIMIT = 5
 
         val defaultCategoryBudgetLimits = mapOf(
